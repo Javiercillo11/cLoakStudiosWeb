@@ -15,7 +15,7 @@ export const homePath = (lang: Lang) => withBase(lang === 'en' ? '/en/' : '/');
 const es = {
   htmlLang: 'es',
   ogLocale: 'es_ES',
-  title: 'cLoak Studios',
+  title: 'cLoak Studios | Páginas web, aplicaciones y QR de reseñas',
   description:
     'Creamos páginas web para negocios, aplicaciones de gestión y soluciones QR para reseñas. Cuéntanos qué necesita tu negocio.',
   ogImageAlt: 'cLoak Studios — Páginas web, aplicaciones y soluciones digitales',
@@ -189,7 +189,7 @@ export type UI = typeof es;
 const en: UI = {
   htmlLang: 'en',
   ogLocale: 'en_GB',
-  title: 'cLoak Studios',
+  title: 'cLoak Studios | Websites, business apps and review QR codes',
   description:
     'We build websites for businesses, management apps and QR solutions for reviews. Tell us what your business needs.',
   ogImageAlt: 'cLoak Studios — Websites, apps and digital solutions',

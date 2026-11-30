@@ -115,6 +115,16 @@ const ogImage = absoluteUrl('/og-image.png');
         items.forEach((el) => io.observe(el));
       }
     </script>
+
+    <script>
+      // Contador de visitas propio (sin cookies): ver src/lib/analytics/track-view.ts
+      import { shouldTrack, trackView, viewPath } from '../lib/analytics/track-view.ts';
+      import { supabaseTarget } from '../lib/contact/submit.ts';
+      const target = supabaseTarget(import.meta.env.PUBLIC_SUPABASE_URL, import.meta.env.PUBLIC_SUPABASE_ANON_KEY);
+      if (target && shouldTrack({ dev: import.meta.env.DEV, webdriver: navigator.webdriver, doNotTrack: navigator.doNotTrack })) {
+        trackView(target, viewPath(location.pathname, import.meta.env.BASE_URL));
+      }
+    </script>
   </body>
 </html>
 
