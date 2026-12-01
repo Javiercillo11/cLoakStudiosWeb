@@ -162,6 +162,67 @@ const glints = [
   // Avance de la carga para la pantalla de entrada (Loader.astro)
   type SiteLoader = { set(id: string, p: number): void; done(id: string): void };
   const siteLoader = (window as unknown as { __siteLoader?: SiteLoader }).__siteLoader;
+  // Intro tipo malla (hero-intro.ts): solo tras la pantalla de carga, una vez por
+  // sesión y sin movimiento reducido. ?intro en la URL la fuerza (para revisarla).
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const seen = (() => {
+    try {
+      return sessionStorage.getItem('cloak-intro') === '1';
+    } catch {
+      return false;
+    }
+  })();
+  const wantsIntro = !!siteLoader && !reduced && (!seen || new URLSearchParams(location.search).has('intro'));
+
+  type HeroScene = { portalScreen(): { x: number; y: number }; playIntro(onTick: (p: number) => void, speed?: number): Promise<void> };
+  // ?intro=0.2 la reproduce a cámara lenta (solo para revisarla)
+  const introSpeed = Number(new URLSearchParams(location.search).get('intro')) || 1;
+  let scene: HeroScene | null = null;
+  let loaded = false;
+
+  // Niebla que se abre en círculo desde el portal: va dentro de .cosmos (su
+  // contexto de apilado) para que el lienzo 3D, con la malla, quede por encima.
+  function runIntro() {
+    if (!scene || !frame) return;
+    const host = document.querySelector<HTMLElement>('[data-cosmos]') ?? document.body;
+    const veil = document.createElement('div');
+    veil.className = 'intro-veil';
+    host.prepend(veil);
+    const root = document.documentElement;
+    root.classList.add('intro-running');
+    const c = scene.portalScreen();
+    const maxR = Math.hypot(Math.max(c.x, innerWidth - c.x), Math.max(c.y, innerHeight - c.y)) + 220;
+    veil.style.setProperty('--cx', `${c.x}px`);
+    veil.style.setProperty('--cy', `${c.y}px`);
+    const fr = frame.getBoundingClientRect();
+    frame.style.setProperty('--ix', `${c.x - fr.left}px`);
+    frame.style.setProperty('--iy', `${c.y - fr.top}px`);
+    scene
+      .playIntro((p) => {
+        const r = `${p * maxR}px`;
+        veil.style.setProperty('--r', r);
+        frame.style.setProperty('--ir', r);
+      }, introSpeed)
+      .then(() => {
+        root.classList.remove('intro-running');
+        root.classList.add('intro-finished');
+        setTimeout(() => root.classList.remove('intro-finished'), 900);
+        veil.classList.add('intro-veil--done');
+        setTimeout(() => veil.remove(), 700);
+        try {
+          sessionStorage.setItem('cloak-intro', '1');
+        } catch {
+          /* sin almacenamiento: se repetirá */
+        }
+      });
+  }
+  if (wantsIntro) {
+    window.addEventListener('site:loaded', () => {
+      loaded = true;
+      runIntro();
+    });
+  }
+
   if (canvas && frame && supportsWebGL()) {
     import('../scripts/hero-scene')
       .then(({ initHeroScene }) =>
@@ -170,11 +231,16 @@ const glints = [
           frame,
           assets: canvas.dataset.assets!,
           lang: canvas.dataset.lang === 'en' ? 'en' : 'es',
-          reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+          reducedMotion: reduced,
+          intro: wantsIntro,
           onProgress: (p) => siteLoader?.set('hero3d', p),
         }),
       )
-      .then(() => frame.classList.add('hero__visual--3d'))
+      .then((s) => {
+        scene = s;
+        frame.classList.add('hero__visual--3d');
+        if (loaded) runIntro();
+      })
       .catch(() => {})
       .finally(() => siteLoader?.done('hero3d'));
   } else {
@@ -508,6 +574,60 @@ const glints = [
     .layer,
     .glint {
       animation: none;
+    }
+  }
+
+  /* ── Intro tipo malla ─────────────────────────────────────── */
+  /* Niebla con un hueco circular que crece desde el portal (--r lo anima JS) */
+  :global(.intro-veil) {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    pointer-events: none;
+    background: rgb(7 4 26 / 0.94);
+    -webkit-mask-image: radial-gradient(circle at var(--cx, 50%) var(--cy, 50%), transparent calc(var(--r, 0px) - 200px), #000 var(--r, 0px));
+    mask-image: radial-gradient(circle at var(--cx, 50%) var(--cy, 50%), transparent calc(var(--r, 0px) - 200px), #000 var(--r, 0px));
+    transition: opacity 0.7s ease;
+  }
+
+  :global(.intro-veil--done) {
+    opacity: 0;
+  }
+
+  /* La escena 3D por encima de la niebla; sus imágenes, reveladas con el mismo círculo */
+  :global(html.intro-running) .hero__visual {
+    z-index: 60;
+  }
+
+  :global(html.intro-running) .hero__visual :is(.hero__scene, .layer) {
+    -webkit-mask-image: radial-gradient(circle at var(--ix) var(--iy), #000 calc(var(--ir, 0px) - 200px), transparent var(--ir, 0px));
+    mask-image: radial-gradient(circle at var(--ix) var(--iy), #000 calc(var(--ir, 0px) - 200px), transparent var(--ir, 0px));
+  }
+
+  :global(html.intro-running) .hero__visual::before,
+  :global(html.intro-running) .glint {
+    opacity: 0;
+  }
+
+  .hero__visual::before,
+  .glint {
+    transition: opacity 0.8s ease;
+  }
+
+  /* La cabecera y el botón de WhatsApp (fuera de .cosmos) entran al final */
+  :global(html.intro-running .site-header),
+  :global(html.intro-running .wa-dock) {
+    opacity: 0;
+  }
+
+  :global(html.intro-finished .site-header),
+  :global(html.intro-finished .wa-dock) {
+    animation: intro-fade-in 0.8s ease both;
+  }
+
+  @keyframes intro-fade-in {
+    from {
+      opacity: 0;
     }
   }
 

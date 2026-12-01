@@ -50,6 +50,7 @@ import {
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
+import { setupIntro } from './hero-intro';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 export interface HeroSceneOptions {
@@ -60,6 +61,8 @@ export interface HeroSceneOptions {
   assets: string;
   lang: 'es' | 'en';
   reducedMotion: boolean;
+  /** Prepara la intro tipo malla (la arranca playIntro, al terminar la carga). */
+  intro?: boolean;
   /** Avance de la descarga y preparación (0–1), para la pantalla de entrada. */
   onProgress?: (p: number) => void;
 }
@@ -668,6 +671,16 @@ export async function initHeroScene(o: HeroSceneOptions) {
   const bloom = makeBloom(renderer, 1.15, 0.8);
   const render = () => bloom.render(scene, camera);
 
+  // ── Intro tipo malla (hero-intro.ts) ──
+  const finalCam = camera.clone();
+  const intro = o.intro ? setupIntro(scene, model, camera, portalCenter, window.innerWidth < 700) : null;
+  /** Centro del portal en la ventana (px), con la cámara en su sitio final. */
+  const portalScreen = () => {
+    const v = portalCenter.clone().project(finalCam);
+    const r = o.canvas.getBoundingClientRect();
+    return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
+  };
+
   function resize() {
     const r = o.frame.getBoundingClientRect();
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, r.width < 600 ? 1.5 : 2));
@@ -685,6 +698,7 @@ export async function initHeroScene(o: HeroSceneOptions) {
   function frame() {
     timer.update();
     const t = timer.getElapsed();
+    intro?.update(t);
 
     nebula.uniforms.uTime.value = t;
     for (const m of mists) m.uniforms.uTime.value = t;
@@ -745,5 +759,12 @@ export async function initHeroScene(o: HeroSceneOptions) {
   frame();
   o.onProgress?.(1);
   start();
-  return { renderer, scene, camera };
+  return {
+    renderer,
+    scene,
+    camera,
+    portalScreen,
+    /** Reproduce la intro; `onTick` recibe el avance del revelado (0–1). */
+    playIntro: (onTick: (p: number) => void, speed = 1) => (intro ? intro.play(onTick, speed) : Promise.resolve()),
+  };
 }
