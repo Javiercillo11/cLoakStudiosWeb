@@ -38,29 +38,30 @@ import {
  * (intro-overlay.ts) para que el frente avance a la vez en 3D y en 2D.
  */
 export const INTRO_T = {
-  wireIn: 1.6, // la malla blanca termina de aparecer
-  consIn: [0.5, 2.2] as const, // líneas de construcción naranjas
-  consOut: [4.8, 6.4] as const,
-  revealStart: 1.9, // el frente sale del centro del portal
-  revealEnd: 6.2, // ha llegado a todo
-  end: 7.2,
+  wireIn: 0.55, // la malla blanca termina de dibujarse
+  consIn: [0.1, 0.5] as const, // líneas de construcción naranjas
+  consOut: [1.3, 1.9] as const,
+  revealStart: 0.45, // el «agua» sale del centro de la pantalla…
+  revealEnd: 1.95, // …y lo cubre todo en 1,5 s
+  end: 2.15,
 };
 const T_WIRE = INTRO_T.wireIn;
 const T_REVEAL_START = INTRO_T.revealStart;
 const T_REVEAL_END = INTRO_T.revealEnd;
 const T_END = INTRO_T.end;
-const R_MAX = 12; // m desde el centro del portal (alcanza portátil y móvil, junto a la cámara)
+const R_MAX = 13; // m desde el centro del revelado (alcanza portátil y móvil, junto a la cámara)
 
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
-const easeInOut = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
 const easeOut = (x: number) => 1 - Math.pow(1 - x, 3);
 
 export interface HeroIntro {
   /** Arranca la intro; `onTick` recibe el progreso del revelado (0–1). */
   play(onTick: (p: number) => void, speed?: number): Promise<void>;
+  /** Punto del espacio desde el que sale el frente (el que cae en el centro de la pantalla). */
+  setCenter(v: Vector3): void;
   /** Llamar en cada fotograma con el tiempo de la escena (s). */
   update(t: number): void;
 }
@@ -233,6 +234,9 @@ export function setupIntro(scene: Scene, model: Object3D, camera: PerspectiveCam
   };
 
   return {
+    setCenter(v) {
+      REVEAL.uRevealCenter.value.copy(v);
+    },
     play(onTick, s = 1) {
       tick = onTick;
       speed = s > 0 ? s : 1;
@@ -250,7 +254,9 @@ export function setupIntro(scene: Scene, model: Object3D, camera: PerspectiveCam
       REVEAL.uWire.value = smooth(0, 0.3, e) * (1 - smooth(T_REVEAL_END - 0.4, T_END, e));
       REVEAL.uCons.value = smooth(INTRO_T.consIn[0], INTRO_T.consIn[1], e) * (1 - smooth(INTRO_T.consOut[0], INTRO_T.consOut[1], e));
       labels.forEach((l) => (l.opacity = REVEAL.uCons.value * 0.9));
-      const p = easeInOut(Math.min(1, Math.max(0, (e - T_REVEAL_START) / (T_REVEAL_END - T_REVEAL_START))));
+      // Misma curva que el agua de la capa 2D: rápida al principio y frenando
+      const x = Math.min(1, Math.max(0, (e - T_REVEAL_START) / (T_REVEAL_END - T_REVEAL_START)));
+      const p = 1 - Math.pow(1 - x, 2.2);
       REVEAL.uReveal.value = e < T_REVEAL_START ? -1 : p * R_MAX;
       const k = easeOut(Math.min(1, e / (T_END - 0.2)));
       camera.position.lerpVectors(camStart, camEnd, k);

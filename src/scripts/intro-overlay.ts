@@ -1,9 +1,10 @@
-// Cuadrícula de la intro (2D). Acompaña a hero-intro.ts (3D):
+// Capa 2D de la intro. Acompaña a hero-intro.ts (3D):
 //  1. Al principio todo es negro: no se ve nada de la web.
-//  2. Desde el centro del portal se va dibujando hacia fuera una cuadrícula
-//     blanca que cubre la página.
-//  3. El diseño se pinta celda a celda desde ese mismo punto: cada celda destella
-//     en blanco al revelarse (como la nieve de igloo.inc) y deja ver la web.
+//  2. Desde el centro de la pantalla se dibuja hacia fuera una cuadrícula blanca
+//     que cubre la página (con cruces cada 4 celdas, como un plano).
+//  3. El diseño se pinta desde ese punto como agua derramada: un frente fluido,
+//     con lóbulos que avanzan a distinto ritmo y un borde blanco espumoso (como la
+//     nieve de igloo.inc), hasta cubrir la ventana.
 //
 // Se pinta en dos lienzos con el mismo dibujo: uno fijo que cubre la ventana
 // (bajo la escena 3D) y otro dentro de .hero__visual, sobre sus imágenes y bajo
@@ -21,6 +22,11 @@ interface Layer {
 }
 
 const BLACK = '#04030a';
+const N = 160; // puntos del contorno del frente
+
+const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
+// El agua avanza rápido al principio y se va frenando
+const spread = (x: number) => 1 - Math.pow(1 - clamp01(x), 2.2);
 
 export function runIntroOverlay(opts: {
   host: HTMLElement;
@@ -33,24 +39,18 @@ export function runIntroOverlay(opts: {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const vw = innerWidth;
   const vh = innerHeight;
-  const S = vw < 700 ? 22 : 30; // lado de la celda
-  const cols = Math.ceil(vw / S) + 1;
-  const rows = Math.ceil(vh / S) + 1;
+  const S = vw < 700 ? 22 : 30; // lado de la celda de la cuadrícula
   const { x: cx, y: cy } = opts.center;
   const maxD = Math.hypot(Math.max(cx, vw - cx), Math.max(cy, vh - cy));
-
-  // Cuándo se dibuja y cuándo se pinta cada celda
-  const drawAt = new Float32Array(cols * rows);
-  const paintAt = new Float32Array(cols * rows);
-  const span = INTRO_T.revealEnd - INTRO_T.revealStart - 0.6;
-  for (let j = 0; j < rows; j++)
-    for (let i = 0; i < cols; i++) {
-      const d = Math.hypot(i * S + S / 2 - cx, j * S + S / 2 - cy) / maxD;
-      const h = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
-      const jitter = h - Math.floor(h); // 0–1, fijo por celda
-      drawAt[j * cols + i] = d * (INTRO_T.wireIn - 0.3) + jitter * 0.25;
-      paintAt[j * cols + i] = INTRO_T.revealStart + Math.pow(d, 0.9) * span + jitter * 0.55;
-    }
+  // Lóbulos del frente: cada uno con su frecuencia, fase y velocidad
+  const lobes = [
+    { k: 3, a: 0.09, p: 0.4, w: 0.9 },
+    { k: 5, a: 0.06, p: 2.1, w: -1.3 },
+    { k: 8, a: 0.035, p: 4.0, w: 1.8 },
+    { k: 13, a: 0.02, p: 1.2, w: -2.4 },
+  ];
+  const lobeMax = lobes.reduce((s, l) => s + l.a, 0);
+  const R_END = maxD / (1 - lobeMax) + 40; // al final cubre hasta las esquinas
 
   const makeLayer = (parent: Element, x: number, y: number, w: number, h: number, before?: Element): Layer => {
     const canvas = document.createElement('canvas');
@@ -73,55 +73,103 @@ export function runIntroOverlay(opts: {
   layers[0].canvas.classList.add('intro-grid--page');
   layers[1].canvas.classList.add('intro-grid--visual');
 
+  /** Contorno del frente en el instante e (coordenadas de la ventana). */
+  const front = (R: number, e: number) => {
+    const pts: [number, number][] = [];
+    for (let i = 0; i < N; i++) {
+      const th = (i / N) * Math.PI * 2;
+      let f = 1;
+      for (const l of lobes) f += l.a * Math.sin(l.k * th + l.p + e * l.w * 3);
+      pts.push([cx + Math.cos(th) * R * f, cy + Math.sin(th) * R * f]);
+    }
+    return pts;
+  };
+  const tracePath = (ctx: CanvasRenderingContext2D, pts: [number, number][], ox: number, oy: number) => {
+    ctx.beginPath();
+    // Curva suave entre puntos medios (sin aristas)
+    const mid = (a: [number, number], b: [number, number]) => [(a[0] + b[0]) / 2 - ox, (a[1] + b[1]) / 2 - oy];
+    const m0 = mid(pts[N - 1], pts[0]);
+    ctx.moveTo(m0[0], m0[1]);
+    for (let i = 0; i < N; i++) {
+      const p = pts[i];
+      const m = mid(p, pts[(i + 1) % N]);
+      ctx.quadraticCurveTo(p[0] - ox, p[1] - oy, m[0], m[1]);
+    }
+    ctx.closePath();
+  };
+
   const draw = (L: Layer, e: number) => {
     const { ctx } = L;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.shadowBlur = 0;
     ctx.clearRect(0, 0, L.w, L.h);
-    const i0 = Math.max(0, Math.floor(L.x / S)), i1 = Math.min(cols - 1, Math.ceil((L.x + L.w) / S));
-    const j0 = Math.max(0, Math.floor(L.y / S)), j1 = Math.min(rows - 1, Math.ceil((L.y + L.h) / S));
-    // 1) Negro donde aún no se ha pintado; destello blanco al pintarse
-    for (let j = j0; j <= j1; j++)
-      for (let i = i0; i <= i1; i++) {
-        const k = j * cols + i;
-        const px = i * S - L.x, py = j * S - L.y;
-        const since = e - paintAt[k];
-        if (since < 0) {
-          ctx.fillStyle = BLACK;
-          ctx.fillRect(px, py, S, S);
-        } else if (since < 0.5) {
-          const a = Math.pow(1 - since / 0.5, 2);
-          ctx.fillStyle = `rgba(250, 248, 255, ${0.85 * a})`;
-          ctx.fillRect(px, py, S, S);
+    // 1) Negro: aún no se ve nada
+    ctx.fillStyle = BLACK;
+    ctx.fillRect(0, 0, L.w, L.h);
+
+    // 2) Cuadrícula blanca, dibujada desde el centro hacia fuera
+    const g = spread(e / INTRO_T.wireIn) * (maxD + 60);
+    if (g > 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx - L.x, cy - L.y, g, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.beginPath();
+      const x0 = -((L.x % S) + S) % S;
+      const y0 = -((L.y % S) + S) % S;
+      for (let x = x0; x <= L.w; x += S) {
+        ctx.moveTo(Math.round(x) + 0.5, 0);
+        ctx.lineTo(Math.round(x) + 0.5, L.h);
+      }
+      for (let y = y0; y <= L.h; y += S) {
+        ctx.moveTo(0, Math.round(y) + 0.5);
+        ctx.lineTo(L.w, Math.round(y) + 0.5);
+      }
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.beginPath();
+      for (let x = x0; x <= L.w; x += S * 4)
+        for (let y = y0; y <= L.h; y += S * 4) {
+          const px = Math.round(x) + 0.5, py = Math.round(y) + 0.5;
+          ctx.moveTo(px - 4, py);
+          ctx.lineTo(px + 4, py);
+          ctx.moveTo(px, py - 4);
+          ctx.lineTo(px, py + 4);
         }
-      }
-    // 2) Cuadrícula blanca sobre lo que aún no se ha pintado, dibujada desde el centro
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (let j = j0; j <= j1; j++)
-      for (let i = i0; i <= i1; i++) {
-        const k = j * cols + i;
-        if (e >= paintAt[k] || e < drawAt[k]) continue;
-        const px = i * S - L.x + 0.5, py = j * S - L.y + 0.5;
-        ctx.moveTo(px, py);
-        ctx.lineTo(px + S, py);
-        ctx.moveTo(px, py);
-        ctx.lineTo(px, py + S);
-      }
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
-    ctx.stroke();
-    // 3) Cruces en las intersecciones cada 4 celdas (aire de plano técnico)
-    ctx.beginPath();
-    for (let j = j0 - (j0 % 4); j <= j1; j += 4)
-      for (let i = i0 - (i0 % 4); i <= i1; i += 4) {
-        const k = j * cols + i;
-        if (!(k >= 0 && k < paintAt.length) || e >= paintAt[k] || e < drawAt[k]) continue;
-        const px = i * S - L.x + 0.5, py = j * S - L.y + 0.5;
-        ctx.moveTo(px - 4, py);
-        ctx.lineTo(px + 4, py);
-        ctx.moveTo(px, py - 4);
-        ctx.lineTo(px, py + 4);
-      }
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
-    ctx.stroke();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 3) El diseño se pinta como agua que se derrama desde el centro
+    const t = (e - INTRO_T.revealStart) / (INTRO_T.revealEnd - INTRO_T.revealStart);
+    if (t <= 0) return;
+    const R = spread(t) * R_END;
+    const pts = front(R, e);
+    // Borra negro y cuadrícula dentro del frente, con borde suave
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.shadowColor = '#000';
+    ctx.shadowBlur = 24;
+    ctx.fillStyle = '#000';
+    tracePath(ctx, pts, L.x, L.y);
+    ctx.fill();
+    // Borde blanco espumoso que avanza con el agua (se apaga al llegar al final)
+    if (t < 1) {
+      ctx.globalCompositeOperation = 'source-over';
+      const glow = Math.min(1, t * 6) * (1 - Math.pow(t, 3));
+      // Espuma: un halo ancho y difuso y un filo fino y tenue (no una línea neón)
+      ctx.shadowColor = 'rgba(255, 255, 255, 0.8)';
+      ctx.shadowBlur = 40;
+      ctx.strokeStyle = `rgba(248, 246, 255, ${0.32 * glow})`;
+      ctx.lineWidth = 26;
+      tracePath(ctx, pts, L.x, L.y);
+      ctx.stroke();
+      ctx.shadowBlur = 12;
+      ctx.strokeStyle = `rgba(255, 255, 255, ${0.55 * glow})`;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
   };
 
   return new Promise((resolve) => {

@@ -169,7 +169,8 @@ const glints = [
   const wantsIntro = !!siteLoader && !reduced;
   const introSpeed = Number(new URLSearchParams(location.search).get('intro')) || 1;
 
-  type HeroScene = { portalScreen(): { x: number; y: number }; playIntro(onTick: (p: number) => void, speed?: number): Promise<void> };
+  type Pt = { x: number; y: number };
+  type HeroScene = { playIntro(onTick: (p: number) => void, speed?: number, from?: Pt): Promise<void> };
   let scene: HeroScene | null = null;
   let loaded = false;
 
@@ -179,10 +180,12 @@ const glints = [
     const root = document.documentElement;
     root.classList.add('intro-running');
     scrollTo(0, 0);
+    // El diseño se pinta desde el centro de la pantalla hacia fuera (en 2D y en 3D)
+    const center = { x: innerWidth / 2, y: innerHeight / 2 };
     const grid = import('../scripts/intro-overlay').then(({ runIntroOverlay }) =>
-      runIntroOverlay({ host, visual: frame, before: canvas, center: scene!.portalScreen(), speed: introSpeed }),
+      runIntroOverlay({ host, visual: frame, before: canvas, center, speed: introSpeed }),
     );
-    Promise.all([grid, scene.playIntro(() => {}, introSpeed)]).finally(() => {
+    Promise.all([grid, scene.playIntro(() => {}, introSpeed, center)]).finally(() => {
       root.classList.remove('intro-running');
       root.classList.add('intro-finished');
       setTimeout(() => root.classList.remove('intro-finished'), 900);

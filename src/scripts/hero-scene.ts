@@ -765,6 +765,17 @@ export async function initHeroScene(o: HeroSceneOptions) {
     camera,
     portalScreen,
     /** Reproduce la intro; `onTick` recibe el avance del revelado (0–1). */
-    playIntro: (onTick: (p: number) => void, speed = 1) => (intro ? intro.play(onTick, speed) : Promise.resolve()),
+    playIntro: (onTick: (p: number) => void, speed = 1, from?: { x: number; y: number }) => {
+      if (!intro) return Promise.resolve();
+      if (from) {
+        // Punto del espacio bajo ese píxel, a la profundidad del portal
+        const r = o.canvas.getBoundingClientRect();
+        const ndc = new Vector3(((from.x - r.left) / r.width) * 2 - 1, 1 - ((from.y - r.top) / r.height) * 2, 0.5).unproject(finalCam);
+        const dir = ndc.sub(finalCam.position).normalize();
+        const k = (portalCenter.z - finalCam.position.z) / dir.z;
+        intro.setCenter(finalCam.position.clone().addScaledVector(dir, k));
+      }
+      return intro.play(onTick, speed);
+    },
   };
 }

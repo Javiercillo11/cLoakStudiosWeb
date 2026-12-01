@@ -183,6 +183,11 @@ const label = lang === 'en' ? 'Loading the website' : 'Cargando la web';
     overflow: hidden;
   }
 
+  /* El botón flotante de WhatsApp espera a que termine la carga */
+  :global(html.is-loading .wa-dock) {
+    opacity: 0;
+  }
+
   @keyframes loader-in {
     from {
       opacity: 0;
