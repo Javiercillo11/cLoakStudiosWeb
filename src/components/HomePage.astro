@@ -4,6 +4,7 @@ import { getLang, ui } from '../i18n/ui';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Cosmos from './Cosmos.astro';
 import Hero from './Hero.astro';
+import Loader from './Loader.astro';
 import Services from './Services.astro';
 import Process from './Process.astro';
 import About from './About.astro';
@@ -50,6 +51,7 @@ const jsonLd = {
 ---
 
 <BaseLayout jsonLd={jsonLd} path={home}>
+  <Loader />
   <Cosmos>
     <Hero />
     <Services />

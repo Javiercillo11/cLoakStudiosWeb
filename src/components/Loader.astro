@@ -1,0 +1,199 @@
+---
+// Pantalla de entrada: logo y una línea de progreso (mismo diseño que el Splash
+// de cLoakStudiosApp). El progreso es real: solo llega al final cuando están
+// cargadas todas las imágenes de la página (también las diferidas), las fuentes,
+// el sprite del meteorito y la escena 3D del hero con su primer fotograma.
+//
+// Las partes que tardan registran su avance en window.__siteLoader:
+//   __siteLoader.add(id, peso) · __siteLoader.set(id, 0–1) · __siteLoader.done(id)
+// Sin JavaScript no se muestra (la clase `js` la pone BaseLayout en <head>).
+import { Image } from 'astro:assets';
+import logoMark from '../assets/brand/logo-symbol.png';
+import { getLang } from '../i18n/ui';
+
+const lang = getLang(Astro);
+const label = lang === 'en' ? 'Loading the website' : 'Cargando la web';
+---
+
+<div class="loader" role="status" aria-live="polite" data-loader>
+  <Image src={logoMark} alt="" width={72} height={72} densities={[1, 2]} format="webp" loading="eager" class="loader__logo" />
+  <div class="loader__bar" aria-hidden="true"><span data-loader-bar></span></div>
+  <p class="loader__line" aria-hidden="true">
+    <span>cLoak</span>
+    <span class="loader__sep">—</span>
+    <span>Studios</span>
+  </p>
+  <span class="visually-hidden" data-loader-sr>{label}</span>
+</div>
+
+<script is:inline define:vars={{ label }}>
+  (function () {
+    var root = document.documentElement;
+    var el = document.querySelector('[data-loader]');
+    if (!el) return;
+    root.classList.add('is-loading');
+    var bar = el.querySelector('[data-loader-bar]');
+    var sr = el.querySelector('[data-loader-sr]');
+    var reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var MIN_MS = reduced ? 300 : 1400; // nunca un parpadeo: dura al menos esto
+    var MAX_MS = 20000; // red muy lenta o un fallo: no bloquea la web
+    var start = performance.now();
+    var tasks = {}; // id → { w: peso, p: 0–1 }
+    var shown = 0;
+    var finished = false;
+
+    function target() {
+      var w = 0, p = 0;
+      for (var k in tasks) { w += tasks[k].w; p += tasks[k].w * tasks[k].p; }
+      return w ? p / w : 0;
+    }
+    var api = {
+      add: function (id, w) { if (!tasks[id]) tasks[id] = { w: w || 1, p: 0 }; },
+      set: function (id, p) { if (tasks[id]) tasks[id].p = Math.max(tasks[id].p, Math.min(1, p)); },
+      done: function (id) { if (tasks[id]) tasks[id].p = 1; },
+    };
+    window.__siteLoader = api;
+
+    // La escena 3D se registra ya (si no hay WebGL, Hero la da por hecha)
+    api.add('hero3d', 6);
+    api.add('page', 1);
+    api.add('fonts', 1);
+    api.add('images', 3);
+
+    document.fonts && document.fonts.ready.then(function () { api.done('fonts'); });
+    if (!document.fonts) api.done('fonts');
+    window.addEventListener('load', function () { api.done('page'); });
+
+    // Todas las imágenes, también las diferidas (loading="lazy") y los sprites CSS
+    document.addEventListener('DOMContentLoaded', function () {
+      var urls = [];
+      var imgs = Array.prototype.slice.call(document.images);
+      imgs.forEach(function (img) { if (img.loading === 'lazy') img.loading = 'eager'; });
+      document.querySelectorAll('[data-preload]').forEach(function (n) { urls.push(n.getAttribute('data-preload')); });
+      var total = imgs.length + urls.length, ok = 0;
+      if (!total) return api.done('images');
+      function one() { ok++; api.set('images', ok / total); }
+      imgs.forEach(function (img) {
+        if (img.complete) one();
+        else { img.addEventListener('load', one, { once: true }); img.addEventListener('error', one, { once: true }); }
+      });
+      urls.forEach(function (u) { var i = new Image(); i.onload = i.onerror = one; i.src = u; });
+    });
+
+    function finish() {
+      if (finished) return;
+      finished = true;
+      bar.style.transform = 'scaleX(1)';
+      setTimeout(function () {
+        el.classList.add('loader--leave');
+        root.classList.remove('is-loading');
+        window.dispatchEvent(new Event('site:loaded'));
+        setTimeout(function () { el.remove(); }, 600);
+      }, 180);
+    }
+
+    // La barra se acerca al progreso real con suavidad, sin adelantarse al reloj mínimo
+    function tick(now) {
+      if (finished) return;
+      var elapsed = now - start;
+      var t = target();
+      var cap = Math.min(1, elapsed / MIN_MS);
+      var goal = Math.min(t, t >= 1 ? cap : Math.min(cap, 0.96));
+      // Con todo cargado, la barra termina rápido; antes, sigue al progreso real
+      shown += (goal - shown) * (t >= 1 ? 0.3 : 0.12);
+      if (goal - shown < 0.01) shown = goal;
+      bar.style.transform = 'scaleX(' + Math.max(0.04, shown) + ')';
+      sr.textContent = label + ', ' + Math.round(shown * 100) + ' %';
+      if ((t >= 1 && shown >= 0.999) || elapsed > MAX_MS) return finish();
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  })();
+</script>
+
+<style>
+  .loader {
+    display: none;
+  }
+
+  :global(.js) .loader {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 1.4rem;
+    background: var(--color-obsidian);
+    animation: loader-in 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    transition: opacity 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .loader__logo {
+    width: 72px;
+    height: 72px;
+    transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .loader__bar {
+    width: 10rem;
+    height: 1px;
+    background: rgb(244 244 245 / 0.08);
+    overflow: hidden;
+  }
+
+  .loader__bar span {
+    display: block;
+    height: 100%;
+    background: linear-gradient(90deg, var(--color-electric-deep), var(--color-soft-lavender));
+    transform: scaleX(0.04);
+    transform-origin: left;
+  }
+
+  .loader__line {
+    margin: 0;
+    display: flex;
+    gap: 0.9rem;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+
+  .loader__line span:first-child {
+    color: var(--color-ghost-white);
+  }
+
+  .loader__sep {
+    color: var(--color-electric-violet);
+  }
+
+  :global(.js) .loader.loader--leave {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .loader--leave .loader__logo {
+    transform: scale(1.06);
+  }
+
+  /* Mientras carga no se desplaza la página de detrás */
+  :global(html.is-loading) {
+    overflow: hidden;
+  }
+
+  @keyframes loader-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :global(.js) .loader,
+    .loader__logo {
+      animation: none;
+      transition: none;
+    }
+  }
+</style>

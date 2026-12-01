@@ -1,0 +1,30 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="common.css"><style>
+body{width:1600px;height:1040px;display:flex;background:#0a0718}
+.side{width:300px;background:#0e0a22;border-right:2px solid #1f1840;padding:50px 40px}
+.side img{width:70px}
+.side div{height:22px;border-radius:11px;background:#272045;margin-top:52px;width:170px}
+.side div.a{background:#5b3fc4;width:200px}
+.main{flex:1;padding:60px 70px;position:relative}
+.top{display:flex;justify-content:space-between;align-items:center}
+.top b{font-family:J;font-size:52px}.top span{font-size:30px;color:#8e88ad}
+.kpis{display:flex;gap:30px;margin-top:50px}
+.kpis div{flex:1;border:2px solid #241c48;border-radius:20px;padding:26px 30px;font-size:26px;color:#8e88ad}
+.kpis b{display:block;font-family:J;font-size:50px;color:#f5f3fb;margin-top:8px}
+svg{position:absolute;left:70px;right:70px;bottom:60px}
+</style></head><body>
+<div class="side"><img src="file:///home/javiersanchez/projects/cLoakStudiosWeb/src/assets/brand/logo-symbol.png"><div class="a"></div><div></div><div></div><div></div><div></div></div>
+<div class="main"><div class="top"><b id="t"></b><span>2026</span></div>
+<div class="kpis"><div id="k1"><b>8.240</b></div><div id="k2"><b>4,9 ★</b></div><div id="k3"><b>+38%</b></div></div>
+<svg width="1160" height="540" viewBox="0 0 1160 540"><defs><linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b5cf6" stop-opacity=".85"/><stop offset="1" stop-color="#4c1d95" stop-opacity=".05"/></linearGradient><filter id="g"><feGaussianBlur stdDeviation="6"/></filter></defs>
+<g stroke="#221b42" stroke-width="2"><line x1='0' x2='1160' y1='60' y2='60'/>
+<line x1='0' x2='1160' y1='160' y2='160'/>
+<line x1='0' x2='1160' y1='260' y2='260'/>
+<line x1='0' x2='1160' y1='360' y2='360'/>
+<line x1='0' x2='1160' y1='460' y2='460'/></g>
+<path d="M0 470 C80 440 120 380 200 400 S320 300 400 330 S520 220 600 260 S720 150 800 190 S920 90 1000 110 S1100 40 1160 30 L1160 540 L0 540Z" fill="url(#a)"/>
+<path d="M0 470 C80 440 120 380 200 400 S320 300 400 330 S520 220 600 260 S720 150 800 190 S920 90 1000 110 S1100 40 1160 30" fill="none" stroke="#c4b5fd" stroke-width="6" filter="url(#g)"/>
+<path d="M0 470 C80 440 120 380 200 400 S320 300 400 330 S520 220 600 260 S720 150 800 190 S920 90 1000 110 S1100 40 1160 30" fill="none" stroke="#ede9fe" stroke-width="3"/>
+</svg></div>
+<script>const en=location.search.includes('en');document.getElementById('t').textContent=en?'Overview':'Resumen';
+[['k1','Visitas','Visits'],['k2','Reseñas','Reviews'],['k3','Conversión','Conversion']].forEach(([i,e,n])=>document.getElementById(i).prepend(en?n:e))</script>
+</body></html>

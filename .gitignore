@@ -13,3 +13,6 @@ node_modules/
 # logs / os
 npm-debug.log*
 .DS_Store
+
+# copias de seguridad de Blender
+*.blend1

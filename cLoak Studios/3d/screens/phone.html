@@ -1,0 +1,25 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="common.css"><style>
+body{width:1080px;height:2300px;position:relative;background:radial-gradient(90% 60% at 50% 30%,#1a0c42,#08051a 70%)}
+.island{position:absolute;left:390px;top:40px;width:300px;height:86px;border-radius:50px;background:#000}
+.status{position:absolute;top:58px;left:90px;right:90px;display:flex;justify-content:space-between;font-weight:600;font-size:42px}
+.qr{position:absolute;left:190px;top:330px;width:700px;height:700px;background:#f4f1ff;border-radius:44px;padding:50px;box-shadow:0 0 120px #8b5cf688}
+.qr canvas{width:600px;height:600px;display:block}
+.qr img{position:absolute;left:290px;top:290px;width:120px;height:120px;background:#f4f1ff;border-radius:26px;padding:10px}
+h2{position:absolute;left:0;right:0;top:1200px;text-align:center;font-family:J;font-weight:700;font-size:130px;line-height:1.08;letter-spacing:-.02em}
+.stars{position:absolute;left:0;right:0;top:1580px;text-align:center;font-size:120px;letter-spacing:18px;color:#fbbf24;text-shadow:0 0 30px #f59e0b88}
+.hint{position:absolute;left:0;right:0;top:1820px;text-align:center;font-size:44px;color:#9d98b8}
+.home{position:absolute;left:390px;bottom:40px;width:300px;height:12px;border-radius:6px;background:#e9e5f7}
+</style></head><body>
+<div class="island"></div><div class="status"><span>9:41</span><span>●●●</span></div>
+<div class="qr"><canvas id="c" width="600" height="600"></canvas><img src="file:///home/javiersanchez/projects/cLoakStudiosWeb/src/assets/brand/logo-symbol.png"></div>
+<h2 id="h"></h2><div class="stars">★★★★★</div><div class="hint" id="t"></div><div class="home"></div>
+<script>
+const en=location.search.includes('en');
+document.getElementById('h').innerHTML=en?'Leave a<br>review':'Deja tu<br>reseña';
+document.getElementById('t').textContent=en?'Scan · 10 seconds':'Escanea · 10 segundos';
+const N=29,c=document.getElementById('c').getContext('2d'),s=600/N;let x=1234567;const r=()=>(x=(x*1103515245+12345)%2147483648)/2147483648;
+c.fillStyle='#120a2e';
+const finder=(a,b)=>{c.fillRect(a*s,b*s,7*s,7*s);c.clearRect((a+1)*s,(b+1)*s,5*s,5*s);c.fillRect((a+2)*s,(b+2)*s,3*s,3*s)};
+for(let i=0;i<N;i++)for(let j=0;j<N;j++){const inF=(i<8&&j<8)||(i>N-9&&j<8)||(i<8&&j>N-9);const mid=Math.abs(i-14)<4&&Math.abs(j-14)<4;if(!inF&&!mid&&r()<.5)c.fillRect(i*s,j*s,s+.5,s+.5)}
+finder(0,0);finder(N-7,0);finder(0,N-7);c.fillRect((N-9)*s,(N-9)*s,5*s,5*s);c.clearRect((N-8)*s,(N-8)*s,3*s,3*s);c.fillRect((N-7)*s,(N-7)*s,s,s);
+</script></body></html>

@@ -5,6 +5,7 @@
 import Nebula from './Nebula.astro';
 import { getProcess } from '../data/services';
 import { getLang, ui } from '../i18n/ui';
+import { withBase } from '../lib/paths';
 
 const lang = getLang(Astro);
 const t = ui[lang].process;
@@ -14,6 +15,9 @@ const process = getProcess(lang);
 // Altura del nodo de cada paso sobre la curva (t = 0.125, 0.375, 0.625, 0.875).
 const nodeY = [73.75, 43.75, 43.75, 73.75];
 const orbit = 'M0 100 Q500 -20 1000 100';
+// Meteorito que recorre la órbita girando sobre sí mismo: 40 fotogramas de un
+// render de Cycles (cLoak Studios/3d/hero.blend, colección «Meteor»).
+const meteor = withBase('/hero3d/meteor-sprite.webp');
 ---
 
 <section class="space-section process" id="proceso" aria-labelledby="process-title" data-cosmos-anchor="process">
@@ -39,8 +43,10 @@ const orbit = 'M0 100 Q500 -20 1000 100';
           </defs>
           <path class="timeline__glow" d={orbit} />
           <path class="timeline__line" d={orbit} />
-          <path class="timeline__trail" d={orbit} pathLength="1000" />
+          <path class="timeline__path" d={orbit} />
         </svg>
+
+        <span class="timeline__meteor" aria-hidden="true" style={`background-image:url(${meteor})`} data-preload={meteor} data-meteor></span>
 
         <ol role="list" class="steps">
           {
@@ -61,6 +67,40 @@ const orbit = 'M0 100 Q500 -20 1000 100';
   </div>
 </section>
 
+<script>
+  // El meteorito recorre la órbita de izquierda a derecha y gira sobre sí mismo
+  // (fotogramas del sprite). Solo en escritorio y sin movimiento reducido.
+  const rock = document.querySelector<HTMLElement>('[data-meteor]');
+  const path = document.querySelector<SVGPathElement>('.timeline__path');
+  const svg = path?.ownerSVGElement;
+  if (rock && path && svg && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const box = rock.parentElement!;
+    const TRIP = 14000; // ms por vuelta
+    const FRAMES = 40, FPS = 14;
+    let raf = 0;
+    const tick = (now: number) => {
+      raf = requestAnimationFrame(tick);
+      if (!rock.offsetWidth) return; // oculto (móvil)
+      const f = (now % TRIP) / TRIP;
+      const len = path.getTotalLength();
+      const a = path.getPointAtLength(f * len);
+      const r = svg.getBoundingClientRect();
+      const o = box.getBoundingClientRect();
+      const x = r.left - o.left + (a.x * r.width) / 1000;
+      const y = r.top - o.top + (a.y * r.height) / 120;
+      const w = rock.offsetWidth;
+      rock.style.transform = `translate(${x - w / 2}px, ${y - w / 2}px)`;
+      rock.style.backgroundPositionX = `${-(Math.floor((now / 1000) * FPS) % FRAMES) * w}px`;
+      // Aparece y desaparece donde la órbita se funde
+      rock.style.opacity = String(Math.min(1, f / 0.07, (1 - f) / 0.07));
+    };
+    new IntersectionObserver(([e]) => {
+      cancelAnimationFrame(raf);
+      if (e.isIntersecting) raf = requestAnimationFrame(tick);
+    }).observe(box);
+  }
+</script>
+
 <style>
   .process__head {
     display: grid;
@@ -74,7 +114,8 @@ const orbit = 'M0 100 Q500 -20 1000 100';
   }
 
   /* ── Móvil: órbita vertical a la izquierda ── */
-  .timeline__orbit {
+  .timeline__orbit,
+  .timeline__meteor {
     display: none;
   }
 
@@ -177,25 +218,27 @@ const orbit = 'M0 100 Q500 -20 1000 100';
       vector-effect: non-scaling-stroke;
     }
 
-    /* Cometa que recorre la órbita */
-    .timeline__trail {
+    /* Recorrido invisible del meteorito (misma curva que la órbita) */
+    .timeline__path {
       fill: none;
-      stroke: #ede9fe;
-      stroke-width: 2.4;
-      stroke-linecap: round;
-      stroke-dasharray: 70 930;
-      vector-effect: non-scaling-stroke;
-      filter: drop-shadow(0 0 4px #c4b5fd) drop-shadow(0 0 8px #8b5cf6);
-      animation: orbit-trail 9s linear infinite;
+      stroke: none;
     }
 
-    @keyframes orbit-trail {
-      from {
-        stroke-dashoffset: 70;
-      }
-      to {
-        stroke-dashoffset: -930;
-      }
+    /* Meteorito: sprite de 40 fotogramas de 192 px, mostrado a 64 px */
+    .timeline__meteor {
+      display: block;
+      position: absolute;
+      left: 0;
+      top: 0;
+      z-index: 1;
+      width: 64px;
+      height: 64px;
+      background-repeat: no-repeat;
+      background-size: calc(64px * 40) 64px;
+      opacity: 0;
+      pointer-events: none;
+      filter: drop-shadow(0 0 5px rgb(139 92 246 / 0.6));
+      will-change: transform;
     }
 
     .steps {
@@ -232,7 +275,7 @@ const orbit = 'M0 100 Q500 -20 1000 100';
       animation: none;
     }
 
-    .timeline__trail {
+    .timeline__meteor {
       display: none;
     }
   }
