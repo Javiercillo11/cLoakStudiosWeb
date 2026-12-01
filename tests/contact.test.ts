@@ -97,7 +97,6 @@ test('buildLeadPayload: argumentos de submit_lead con los detalles en orden', ()
   assert.equal(p.p_phone, '');
   assert.equal(p.p_botcheck, '');
   assert.deepEqual(p.p_details, [
-    { label: 'Enlace a la página de reseñas', value: 'Aún no lo tiene' },
     { label: 'Plataforma', value: 'Google' },
     { label: '¿Dónde usará el QR?', value: 'Mesa, Cartel' },
   ]);

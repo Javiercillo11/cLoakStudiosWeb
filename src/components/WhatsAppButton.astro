@@ -62,12 +62,16 @@ const href = whatsappUrl(site.whatsapp.phone, t.message);
 
   // Aparece en cada carga de la página; si se cierra, no vuelve hasta recargar.
   if (dock && bubble) {
-    // Aparece a 1 s de cargar: primero «escribiendo…» y después el mensaje.
-    window.setTimeout(() => {
-      bubble.hidden = false;
-      requestAnimationFrame(() => bubble.classList.add('is-in'));
-      window.setTimeout(() => bubble.classList.add('is-typed'), 1300);
-    }, 1000);
+    // Primero «escribiendo…» y después el mensaje. Empieza cuando la página ya se
+    // ve: si hay pantalla de carga (portada), al terminar esta; si no, al cargar.
+    const show = () =>
+      window.setTimeout(() => {
+        bubble.hidden = false;
+        requestAnimationFrame(() => bubble.classList.add('is-in'));
+        window.setTimeout(() => bubble.classList.add('is-typed'), 2200);
+      }, 900);
+    if (document.documentElement.classList.contains('is-loading')) window.addEventListener('site:loaded', show, { once: true });
+    else show();
   }
 
   const close = () => {

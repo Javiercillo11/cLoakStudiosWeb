@@ -254,7 +254,8 @@ export function serviceDetails(v: ContactValues): [string, string][] {
     );
   } else if (v.service === 'qr') {
     rows.push(
-      ['Enlace a la página de reseñas', v.qr.reviewUrl ? (normalizeUrl(v.qr.reviewUrl) ?? '') : 'Aún no lo tiene'],
+      // Solo si se indicó: el formulario ya no pregunta por el enlace de reseñas
+      ['Enlace a la página de reseñas', v.qr.reviewUrl ? (normalizeUrl(v.qr.reviewUrl) ?? '') : ''],
       ['Plataforma', label('qrPlatform', v.qr.platform)],
       ['¿Dónde usará el QR?', labels('qrPlacement', v.qr.placement)],
     );

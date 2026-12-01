@@ -2,7 +2,6 @@
 import { withBase } from '../lib/paths';
 import '../styles/form.css';
 import Field from './form/Field.astro';
-import ChoiceGroup from './form/ChoiceGroup.astro';
 import Icon from './Icon.astro';
 import { LIMITS, MESSAGE_MIN, SERVICE_IDS } from '../lib/contact/schema';
 import { getLang, ui } from '../i18n/ui';
@@ -23,7 +22,6 @@ if (!import.meta.env.DEV) {
 
 const lang = getLang(Astro);
 const tf = ui[lang].form;
-const OPTIONS = tf.options;
 ---
 
 <form
@@ -63,27 +61,25 @@ const OPTIONS = tf.options;
   }
 
   <!-- 1. Servicio -->
-  <fieldset class="service-picker" id="cf-service" aria-describedby="cf-service-error" data-field="cf-service">
-    <legend class="field__label">
+  <div class="field" data-field="cf-service">
+    <label class="field__label" for="cf-service">
       <span>{tf.serviceLegend}</span>
       <span class="field__req">{tf.required}</span>
-    </legend>
-    <div class="service-picker__grid">
-      {
-        SERVICE_IDS.map((id) => (
-          <label class="service-option">
-            <input type="radio" name="service" value={id} required class="service-option__input" />
-            <span class="service-option__dot" aria-hidden="true" />
-            <span class="service-option__text">
-              <span class="service-option__title">{tf.serviceLabels[id]}</span>
-              <span class="service-option__hint">{tf.serviceHints[id]}</span>
-            </span>
-          </label>
-        ))
-      }
+    </label>
+    <div class="select">
+      <select class="control select__control" id="cf-service" name="service" required aria-required="true" aria-describedby="cf-service-error">
+        <option value="" disabled selected>{tf.servicePlaceholder}</option>
+        {
+          SERVICE_IDS.map((id) => (
+            <option value={id} data-title={tf.serviceLabels[id]} data-hint={tf.serviceHints[id]}>
+              {tf.serviceLabels[id]} — {tf.serviceHints[id]}
+            </option>
+          ))
+        }
+      </select>
     </div>
     <p class="field__error" id="cf-service-error" data-error-for="cf-service" hidden></p>
-  </fieldset>
+  </div>
 
   <!-- 2. Datos de contacto -->
   <div class="form-grid">
@@ -117,75 +113,6 @@ const OPTIONS = tf.options;
       maxlength={LIMITS.phone}
     />
   </div>
-
-  <!-- 3. Bloques dinámicos por servicio -->
-  <fieldset class="service-block" data-service-block="web">
-    <legend class="service-block__legend">{tf.webLegend}</legend>
-    <div class="service-block__body">
-      <ChoiceGroup name="web_has_site" legend={tf.webHasSite} type="radio" options={OPTIONS.webHasSite} />
-      <ChoiceGroup name="web_needs" legend={tf.webNeeds} type="checkbox" options={OPTIONS.webNeeds} />
-      <div class="form-grid">
-        <Field
-          id="cf-web-type"
-          name="web_business_type"
-          label={tf.webType}
-          maxlength={LIMITS.webBusinessType}
-          placeholder={tf.webTypePlaceholder}
-        />
-        <Field
-          id="cf-web-url"
-          name="web_current_url"
-          label={tf.webUrl}
-          type="url"
-          inputmode="url"
-          autocomplete="url"
-          maxlength={LIMITS.url}
-          placeholder={tf.webUrlPlaceholder}
-        />
-      </div>
-    </div>
-  </fieldset>
-
-  <fieldset class="service-block" data-service-block="app">
-    <legend class="service-block__legend">{tf.appLegend}</legend>
-    <div class="service-block__body">
-      <ChoiceGroup name="app_manage" legend={tf.appManage} type="checkbox" options={OPTIONS.appManage} />
-      <ChoiceGroup name="app_users" legend={tf.appUsers} type="radio" options={OPTIONS.appUsers} />
-      <Field
-        id="cf-app-tool"
-        name="app_current_tool"
-        label={tf.appTool}
-        maxlength={LIMITS.appCurrentTool}
-        placeholder={tf.appToolPlaceholder}
-      />
-      <Field
-        id="cf-app-simplify"
-        name="app_simplify"
-        label={tf.appSimplify}
-        type="textarea"
-        rows={3}
-        maxlength={LIMITS.appSimplify}
-      />
-    </div>
-  </fieldset>
-
-  <fieldset class="service-block" data-service-block="qr">
-    <legend class="service-block__legend">{tf.qrLegend}</legend>
-    <div class="service-block__body">
-      <Field
-        id="cf-qr-url"
-        name="qr_review_url"
-        label={tf.qrUrl}
-        type="url"
-        inputmode="url"
-        maxlength={LIMITS.url}
-        placeholder="https://…"
-        hint={tf.qrUrlHint}
-      />
-      <ChoiceGroup name="qr_platform" legend={tf.qrPlatform} type="radio" options={OPTIONS.qrPlatform} />
-      <ChoiceGroup name="qr_placement" legend={tf.qrPlacement} type="checkbox" options={OPTIONS.qrPlacement} />
-    </div>
-  </fieldset>
 
   <!-- 4. Descripción -->
   <Field

@@ -75,6 +75,7 @@ const meteor = withBase('/hero3d/meteor-sprite.webp');
   const svg = path?.ownerSVGElement;
   if (rock && path && svg && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const box = rock.parentElement!;
+    const steps = [...box.querySelectorAll<HTMLElement>('.step')];
     const TRIP = 14000; // ms por vuelta
     const FRAMES = 40, FPS = 14;
     let raf = 0;
@@ -93,6 +94,12 @@ const meteor = withBase('/hero3d/meteor-sprite.webp');
       rock.style.backgroundPositionX = `${-(Math.floor((now / 1000) * FPS) % FRAMES) * w}px`;
       // Aparece y desaparece donde la órbita se funde
       rock.style.opacity = String(Math.min(1, f / 0.07, (1 - f) / 0.07));
+      // El paso por el que pasa el meteorito se ilumina; los demás bajan de tono
+      steps.forEach((st) => {
+        const r2 = st.getBoundingClientRect();
+        const dx = (r2.left + r2.width / 2 - (o.left + x)) / o.width;
+        st.style.setProperty('--lit', Math.exp(-((dx / 0.1) ** 2)).toFixed(3));
+      });
     };
     new IntersectionObserver(([e]) => {
       cancelAnimationFrame(raf);
@@ -138,9 +145,25 @@ const meteor = withBase('/hero3d/meteor-sprite.webp');
   }
 
   .step {
+    /* --lit (0–1): cuánto ilumina el meteorito este paso (Process: script) */
+    --lit: 1;
     position: relative;
     display: grid;
     gap: var(--space-2);
+  }
+
+  .step__num,
+  .step__title,
+  .step__text {
+    opacity: calc(0.5 + 0.5 * var(--lit));
+  }
+
+  .step__num {
+    filter: brightness(calc(0.85 + 0.35 * var(--lit))) drop-shadow(0 0 calc(var(--lit) * 14px) rgb(167 139 250 / 0.65));
+  }
+
+  .step__node {
+    scale: calc(0.85 + 0.3 * var(--lit));
   }
 
   /* Nodo: punto de luz sobre la órbita, con un latido lento */

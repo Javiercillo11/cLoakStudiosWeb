@@ -164,56 +164,147 @@
   }
 }
 
-/* ── Selector de servicio ───────────────────────── */
-.service-picker {
-  display: grid;
-  gap: var(--space-3);
-}
-
-.service-picker__grid {
-  display: grid;
-  gap: var(--space-2);
-  margin-top: var(--space-2);
-}
-
-@media (min-width: 30rem) {
-  .service-picker__grid {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
-.service-option {
+/* ── Selector de servicio (desplegable) ─────────── */
+.select {
   position: relative;
+}
+
+/* Flecha propia, en el violeta de los controles */
+.select::after {
+  content: '';
+  position: absolute;
+  right: 1rem;
+  top: 50%;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-right: 1.5px solid var(--color-soft-lavender);
+  border-bottom: 1.5px solid var(--color-soft-lavender);
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+
+.select__control {
+  appearance: none;
+  padding-right: 2.75rem;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+
+/* Sin elegir, se ve como un marcador de posición */
+.select__control:invalid {
+  color: #71717a;
+}
+
+.select__control option {
+  background: #0d0a16;
+  color: var(--text);
+}
+
+.select__control option:disabled {
+  color: #71717a;
+}
+
+/* Desplegable propio (select-menu.ts): el <select> queda oculto pero vivo */
+.select-menu__native {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.select--menu::after {
+  transition: transform var(--duration-fast) ease;
+}
+
+.select--menu.is-open::after {
+  transform: translateY(-20%) rotate(225deg);
+}
+
+.select-menu__button {
   display: flex;
-  gap: var(--space-3);
-  align-items: flex-start;
-  padding: var(--space-4);
-  background: rgb(8 6 15 / 0.6);
-  border: 1px solid rgb(167 139 250 / 0.22);
+  align-items: center;
+  text-align: left;
+}
+
+.select-menu__button.is-placeholder {
+  color: #71717a;
+}
+
+.select-menu__value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.select--menu.is-open .select-menu__button {
+  border-color: var(--color-soft-lavender);
+  box-shadow:
+    0 0 0 3px rgb(139 92 246 / 0.3),
+    0 0 22px -4px rgb(139 92 246 / 0.7);
+}
+
+.select-menu__list {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 0.5rem);
+  z-index: 20;
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0.4rem;
+  list-style: none;
+  background: rgb(13 10 22 / 0.97);
+  border: 1px solid rgb(139 92 246 / 0.45);
   border-radius: var(--radius-control);
+  box-shadow:
+    0 22px 48px -16px rgb(0 0 0 / 0.8),
+    0 0 34px -12px rgb(139 92 246 / 0.7);
+  backdrop-filter: blur(14px);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-6px) scale(0.98);
+  transform-origin: top center;
+  transition:
+    opacity var(--duration-fast) ease,
+    transform var(--duration-fast) ease,
+    visibility 0s linear var(--duration-fast);
+}
+
+.select--menu.is-open .select-menu__list {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition:
+    opacity var(--duration-fast) ease,
+    transform var(--duration-fast) ease;
+}
+
+.select-menu__list:focus {
+  outline: none;
+}
+
+.select-menu__option {
+  position: relative;
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.7rem 0.9rem 0.7rem 2.6rem;
+  border: 1px solid transparent;
+  border-radius: calc(var(--radius-control) - 2px);
   cursor: pointer;
   transition:
-    border-color var(--duration-fast) ease,
-    background-color var(--duration-fast) ease;
+    background-color var(--duration-fast) ease,
+    border-color var(--duration-fast) ease;
 }
 
-.service-option:hover {
-  border-color: rgb(167 139 250 / 0.55);
-}
-
-.service-option__input {
+/* Punto de selección (como el de las antiguas tarjetas) */
+.select-menu__option::before {
+  content: '';
   position: absolute;
-  opacity: 0;
-  inset: 0;
-  margin: 0;
-  cursor: pointer;
-}
-
-.service-option__dot {
-  flex: none;
-  width: 1.125rem;
-  height: 1.125rem;
-  margin-top: 0.15rem;
+  left: 0.95rem;
+  top: 0.95rem;
+  width: 1rem;
+  height: 1rem;
   border-radius: 50%;
   border: 1.5px solid var(--color-control-violet);
   transition:
@@ -221,43 +312,40 @@
     box-shadow var(--duration-fast) ease;
 }
 
-.service-option__text {
-  display: grid;
-  gap: 0.15rem;
-}
-
-.service-option__title {
+.select-menu__title {
   font-weight: 600;
   font-size: var(--text-sm);
   line-height: 1.35;
+  color: var(--text);
 }
 
-.service-option__hint {
+.select-menu__hint {
   font-size: 0.8125rem;
   color: var(--text-muted);
 }
 
-.service-option:has(:checked) {
-  border-color: var(--color-electric-violet);
-  background: rgb(139 92 246 / 0.14);
-  box-shadow:
-    0 0 22px -6px rgb(139 92 246 / 0.8),
-    inset 0 0 14px -6px rgb(139 92 246 / 0.6);
+.select-menu__option.is-active {
+  background: rgb(139 92 246 / 0.1);
+  border-color: rgb(167 139 250 / 0.3);
 }
 
-.service-option:has(:checked) .service-option__dot {
+.select-menu__option[aria-selected='true'] {
+  background: rgb(139 92 246 / 0.16);
+  border-color: rgb(139 92 246 / 0.55);
+  box-shadow: inset 0 0 14px -6px rgb(139 92 246 / 0.6);
+}
+
+.select-menu__option[aria-selected='true']::before {
   border-color: var(--color-soft-lavender);
-  box-shadow: inset 0 0 0 4px #0d0a16;
   background: var(--color-soft-lavender);
+  box-shadow: inset 0 0 0 3.5px #0d0a16;
 }
 
-.service-option:has(:focus-visible) {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-
-.service-picker.has-error .service-option {
-  border-color: rgb(252 165 165 / 0.6);
+@media (prefers-reduced-motion: reduce) {
+  .select-menu__list,
+  .select--menu::after {
+    transition: none;
+  }
 }
 
 /* ── Bloques dinámicos ──────────────────────────── */

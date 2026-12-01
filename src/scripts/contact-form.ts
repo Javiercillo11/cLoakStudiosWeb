@@ -10,6 +10,7 @@ import {
   type ServiceId,
 } from '../lib/contact/schema';
 import { resolveMode, submitContact, supabaseTarget, type SubmitMode } from '../lib/contact/submit';
+import { enhanceSelect } from './select-menu';
 
 /** Campo lógico → id del control en el DOM. */
 const FIELD_IDS: Record<FieldName, string> = {
@@ -131,13 +132,17 @@ export function initContactForm() {
     refreshErrors();
   }
 
+  const serviceSelect = form.querySelector<HTMLSelectElement>('select[name="service"]')!;
+  // Lista desplegable con el estilo de la web (el <select> sigue guardando el valor)
+  const serviceMenu = enhanceSelect(serviceSelect);
+
   function selectService(id: ServiceId, { focus = false } = {}) {
-    const radio = form!.querySelector<HTMLInputElement>(`input[name="service"][value="${id}"]`);
-    if (!radio) return;
-    radio.checked = true;
+    if (![...serviceSelect.options].some((o) => o.value === id)) return;
+    serviceSelect.value = id;
+    serviceMenu.sync();
     touched.add('service');
     applyService();
-    if (focus) radio.focus({ preventScroll: true });
+    if (focus) serviceSelect.focus({ preventScroll: true });
   }
 
   form.addEventListener('change', (e) => {
@@ -256,10 +261,7 @@ export function initContactForm() {
       // Foco al primer campo con error, en orden visual.
       const order: FieldName[] = ['service', 'name', 'business', 'email', 'phone', 'web.currentUrl', 'qr.reviewUrl', 'message', 'privacy'];
       const first = order.find((f) => errors[f])!;
-      const target =
-        first === 'service'
-          ? form.querySelector<HTMLInputElement>('input[name="service"]')
-          : document.getElementById(FIELD_IDS[first]);
+      const target = document.getElementById(FIELD_IDS[first]);
       target?.focus();
       return;
     }
@@ -304,6 +306,6 @@ export function initContactForm() {
   successPanel.querySelector('[data-form-reset]')?.addEventListener('click', () => {
     successPanel.hidden = true;
     form.hidden = false;
-    form.querySelector<HTMLInputElement>('input[name="service"]')?.focus();
+    serviceSelect.focus();
   });
 }

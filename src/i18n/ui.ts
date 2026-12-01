@@ -112,6 +112,7 @@ const es = {
     disabledNotice:
       'El envío online de solicitudes todavía no está activo. Estamos terminando de configurarlo; vuelve a intentarlo en unos días.',
     serviceLegend: '¿Qué servicio te interesa?',
+    servicePlaceholder: 'Elige un servicio',
     serviceLabels: {
       web: 'Página web para negocio',
       app: 'Aplicación de gestión',
@@ -286,6 +287,7 @@ const en: UI = {
     disabledNotice:
       "Online requests aren't active yet. We're finishing the setup; please try again in a few days.",
     serviceLegend: 'Which service are you interested in?',
+    servicePlaceholder: 'Choose a service',
     serviceLabels: {
       web: 'Business website',
       app: 'Management app',

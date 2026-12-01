@@ -113,8 +113,15 @@ function nebulaMaterial(guide: Texture) {
         // Filamentos: más contraste donde el diseño es claro
         float lum = max(g.r, max(g.g, g.b));
         float detail = 0.5 + 0.9*n + 0.6*(fil - 0.5);
-        vec3 col = g * mix(1.0, detail, 0.8) * 1.6;
-        col += g * smoothstep(0.55, 0.85, fil) * 0.9;           // vetas claras
+        vec3 col = g * mix(1.0, detail, 0.8) * 1.35;
+        col += g * smoothstep(0.58, 0.88, fil) * 0.7;           // vetas claras
+        // Morados oscuros con vacíos casi negros, como en el diseño
+        col *= 0.25 + 0.95 * smoothstep(0.32, 0.72, n);
+        col = pow(col, vec3(1.18));
+        // Nebulosa también en las cuatro esquinas del hueco (arriba quedaban vacías)
+        float cd = min(min(length(vUv), length(vUv - vec2(1.0, 0.0))), min(length(vUv - vec2(0.0, 1.0)), length(vUv - 1.0)));
+        float corner = exp(-cd / 0.17);
+        col += vec3(0.16, 0.035, 0.55) * corner * (0.35 + 0.9 * fil) * (0.5 + 0.6 * n);
         col += vec3(0.25, 0.03, 0.85) * smoothstep(0.62, 0.9, fil) * lum * 0.5;
         // Estrellas finas
         vec2 sg = vUv*vec2(230.0, 250.0); vec2 id = floor(sg); float h = hash(id);
@@ -406,7 +413,7 @@ export async function initHeroScene(o: HeroSceneOptions) {
           float left = smoothstep(-0.85, -1.0, q.x), right = smoothstep(0.85, 1.0, q.x);
           float bottom = smoothstep(-0.85, -1.0, q.y);
           float k = 0.15*top + left*mix(1.6, 0.8, q.y*0.5 + 0.5) + right*mix(0.45, 0.75, q.y*0.5 + 0.5) + bottom*0.5;
-          gl_FragColor = vec4(vec3(0.34, 0.13, 1.0) * k * 1.7, 1.0); // violeta intenso; el halo lo da el bloom
+          gl_FragColor = vec4(vec3(0.30, 0.09, 1.0) * k * 1.4, 1.0); // violeta intenso; el halo lo da el bloom
         }`,
     });
   }
@@ -427,9 +434,16 @@ export async function initHeroScene(o: HeroSceneOptions) {
           vec2 q = vPos.xy / uIn;
           // El resplandor interior es más fuerte a la izquierda y abajo, como el borde
           float side = q.y > 0.97 ? 0.25 : (q.x < -0.97 ? 1.0 : (q.y < -0.97 ? 0.8 : 0.6));
-          vec3 col = vec3(0.006, 0.003, 0.02);
-          col += vec3(0.10, 0.02, 0.45) * exp(-max(dIn, 0.0) / 0.035) * side;
-          col += vec3(0.22, 0.16, 0.42) * exp(-max(dOut, 0.0) / 0.01) * step(-0.02, vPos.z);
+          // Metal oscuro con el detalle del diseño: bisel claro junto al hueco,
+          // un reflejo brillante a lo largo de cada barra y un hilo de luz en el canto
+          float u = clamp(dIn / uBar, 0.0, 1.0);           // 0 junto al hueco, 1 en el canto
+          float front = step(-0.02, vPos.z);
+          // Casi negro, como en el diseño: el detalle es solo un brillo tenue
+          vec3 col = mix(vec3(0.006, 0.003, 0.014), vec3(0.002, 0.001, 0.006), u);
+          col += vec3(0.07, 0.012, 0.32) * exp(-max(dIn, 0.0) / 0.03) * side;
+          col += vec3(0.12, 0.08, 0.26) * pow(1.0 - u, 5.0) * 0.35 * front;          // bisel interior
+          col += vec3(0.07, 0.05, 0.15) * exp(-pow(u - 0.58, 2.0) / 0.012) * 0.3 * front * (0.6 + 0.4 * q.y); // reflejo
+          col += vec3(0.16, 0.12, 0.30) * exp(-max(dOut, 0.0) / 0.01) * front;
           gl_FragColor = vec4(col, 1.0);
         }`,
     });
@@ -447,10 +461,12 @@ export async function initHeroScene(o: HeroSceneOptions) {
           vec2 q = vPos.xy / uHalf;
           float left = smoothstep(-0.97, -1.0, q.x), right = smoothstep(0.97, 1.0, q.x);
           float top = smoothstep(0.97, 1.0, q.y), bottom = smoothstep(-0.97, -1.0, q.y);
-          float k = left*0.9 + bottom*0.55 + right*0.12 + top*0.03;
+          // Esquinas: un poco de luz violeta también en el techo del túnel
+          float nearCorner = smoothstep(0.75, 0.97, abs(q.x)) * smoothstep(0.75, 0.97, abs(q.y));
+          float k = left*0.9 + bottom*0.55 + right*0.12 + top*0.03 + nearCorner * 0.35;
           // Más luz junto a la boca del portal (z cerca de 0) que al fondo
           k *= mix(1.0, 0.45, clamp(-vPos.z / 0.55, 0.0, 1.0));
-          gl_FragColor = vec4(vec3(0.12, 0.008, 0.62) * k + vec3(0.004, 0.001, 0.012), 1.0);
+          gl_FragColor = vec4(vec3(0.09, 0.005, 0.48) * k + vec3(0.003, 0.001, 0.008), 1.0);
         }`,
     });
   }
@@ -506,16 +522,18 @@ export async function initHeroScene(o: HeroSceneOptions) {
     }
     if (mesh.name === 'Keys') {
       // Teclas negras satinadas, con un leve brillo violeta en los cantos
-      mesh.material = new MeshStandardMaterial({ color: new Color(0.008, 0.006, 0.016), roughness: 0.42, metalness: 0.1, envMap, envMapIntensity: 0.5, emissive: new Color(0.02, 0.006, 0.06) });
+      mesh.material = new MeshStandardMaterial({ color: new Color(0.006, 0.004, 0.012), roughness: 0.5, metalness: 0.1, emissive: new Color(0.012, 0.004, 0.035) });
       return;
     }
     if (mesh.name === 'Trackpad') {
-      mesh.material = new MeshStandardMaterial({ color: new Color(0.025, 0.014, 0.06), roughness: 0.22, metalness: 0.3, envMap, envMapIntensity: 0.35 });
+      mesh.material = new MeshStandardMaterial({ color: new Color(0.02, 0.012, 0.05), roughness: 0.3, metalness: 0.4 });
       return;
     }
     if (mesh.name === 'Base') {
       // Bandeja del teclado: aluminio grafito-violeta, más oscura que el filo de la tapa
-      mesh.material = new MeshStandardMaterial({ color: new Color(0.075, 0.04, 0.19), metalness: 0.85, roughness: 0.38, envMap, envMapIntensity: 0.6 });
+      // Sin reflejo de entorno: vista casi de canto, el entorno gris de estudio la
+      // volvería gris (Fresnel); así queda grafito y solo brilla con las luces violetas
+      mesh.material = new MeshStandardMaterial({ color: new Color(0.05, 0.03, 0.11), metalness: 0.7, roughness: 0.42 });
       return;
     }
     if (mesh.name === 'Phone_body' || mesh.name === 'Btn' || mesh.name === 'Btn001') {
@@ -548,7 +566,7 @@ export async function initHeroScene(o: HeroSceneOptions) {
           void main(){
             float front = exp(-abs(vPos.z) / 0.025);          // canto delantero (z = 0)
             float up = clamp(vPos.y / 3.7 + 0.5, 0.0, 1.0);
-            vec3 col = mix(vec3(0.012, 0.005, 0.04), vec3(0.04, 0.02, 0.11), up) + vec3(0.30, 0.22, 0.48) * front;
+            vec3 col = mix(vec3(0.003, 0.0015, 0.008), vec3(0.008, 0.004, 0.02), up) + vec3(0.16, 0.12, 0.28) * front;
             gl_FragColor = vec4(col, 1.0);
           }`,
       });
@@ -560,11 +578,11 @@ export async function initHeroScene(o: HeroSceneOptions) {
       if (name === 'PortalMetal') {
         mesh.material = frameMaterial(OPEN_W, OPEN_H, 0.12);
       } else if (m.metalness > 0.5) {
-        // Aluminio lavanda de portátil y móvil
-        // Medido: base del portátil 195,154,249
-        m.color = new Color(0.2, 0.09, 0.58);
-        m.roughness = 0.5;
-        m.envMapIntensity = 0.9;
+        // Tapa del portátil: grafito casi negro, como en el diseño; los filos
+        // lavanda los ponen las luces de contorno al rozar los biseles
+        m.color = new Color(0.05, 0.03, 0.11);
+        m.roughness = 0.28;
+        m.envMapIntensity = 1.0;
       }
     }
   });
@@ -578,9 +596,9 @@ export async function initHeroScene(o: HeroSceneOptions) {
   const mists: ShaderMaterial[] = [];
   const sheets: [number, number, number, number][] = [
     // z, ancho, alto (× hueco), opacidad
-    [0.1, 0.98, 0.98, 0.2],
-    [0.5, 1.15, 1.05, 0.12],
-    [-0.9, 1.9, 1.5, 0.14], // aura detrás del marco
+    [0.1, 0.98, 0.98, 0.14],
+    [0.5, 1.15, 1.05, 0.08],
+    [-0.9, 1.9, 1.5, 0.1], // aura detrás del marco
   ];
   sheets.forEach(([z, sw, sh, op], i) => {
     const m = mistMaterial(i * 3.7 + 1.3, op);
@@ -608,13 +626,14 @@ export async function initHeroScene(o: HeroSceneOptions) {
         float out_ = max(dist, 0.0);
         float g = exp(-out_ / 0.55) * step(0.0, dist);
         float w = mix(1.0, 0.45, smoothstep(-uHalf.x, uHalf.x, vP.x)) * mix(1.15, 0.6, smoothstep(-uHalf.y, uHalf.y, vP.y));
-        vec3 col = vec3(0.10, 0.02, 0.42) * g * w * (0.9 + 0.1*sin(uTime*0.5));
+        vec3 col = vec3(0.07, 0.012, 0.30) * g * w * (0.9 + 0.1*sin(uTime*0.5));
         gl_FragColor = vec4(col, max(col.r, max(col.g, col.b)));
       }`,
   });
   // La geometría se desplaza (no el objeto) para que vP siga en coordenadas del portal
   const halo = new Mesh(new PlaneGeometry(OPEN_W + 6, OPEN_H + 5).translate(0, -0.3, 0), haloMat);
-  halo.position.set(0, 0, -0.05);
+  // Detrás del marco entero (su fondo llega a −0,65): si no, tiñe la cara lateral
+  halo.position.set(0, 0, -0.72);
   halo.renderOrder = 1;
   fx.add(halo);
   mists.push(haloMat);
@@ -643,18 +662,23 @@ export async function initHeroScene(o: HeroSceneOptions) {
   // Cristales: giran despacio alrededor del eje vertical del portal (arco corto,
   // ida y vuelta) y sobre sí mismos, sin salirse de su sitio en el diseño.
   const portalCenter = portal.getWorldPosition(new Vector3());
+  // Radio horizontal del portal (marco de 3,49 m de ancho y 0,65 m de fondo)
+  const PORTAL_R = Math.hypot(OPEN_W / 2 + 0.12, 0.65);
   const glasses = ['Glass_L1', 'Glass_L2', 'Glass_L3', 'Glass_L4', 'Glass_R1', 'Glass_R2']
     .map((n, i) => {
       const obj = byName(n);
       if (!obj) return null;
-      // Órbita elíptica que pasa por su sitio en el diseño: ancha a los lados y
-      // estrecha hacia la cámara, para no echarse encima del titular.
-      // Órbita ceñida al portal: elipse justo por fuera del marco (pasa por
-      // delante y por detrás), a la altura que cada cristal tiene en el diseño y
-      // empezando por su lado (izquierda o derecha).
+      // Órbita ceñida al portal: elipse por fuera del marco (pasa por delante y
+      // por detrás, donde el portal la tapa), a la altura que cada cristal tiene
+      // en el diseño y empezando por su lado. El radio nunca baja de lo necesario
+      // para que el cristal, mida lo que mida, no atraviese el marco.
       const ox = obj.position.x - portalCenter.x, oz = obj.position.z - portalCenter.z;
-      const rx = OPEN_W / 2 + 0.55 + (i % 3) * 0.22;
-      const rz = 1.0 + (i % 2) * 0.35;
+      const mesh = obj as Mesh;
+      mesh.geometry.computeBoundingBox();
+      const size = mesh.geometry.boundingBox!.getSize(new Vector3());
+      const minR = PORTAL_R + Math.max(size.x, size.y) / 2 + 0.25;
+      const rx = Math.max(minR, OPEN_W / 2 + 0.55 + (i % 3) * 0.22);
+      const rz = Math.max(minR, 1.0 + (i % 2) * 0.35);
       return { obj, pos: obj.position.clone(), quat: obj.quaternion.clone(), phase: i * 1.3, speed: 0.18 + i * 0.02, rx, rz, a0: Math.atan2(oz, ox) };
     })
     .filter((g): g is NonNullable<typeof g> => g !== null);
