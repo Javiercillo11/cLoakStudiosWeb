@@ -33,11 +33,22 @@ import {
   Vector3,
 } from 'three';
 
-/** Duración total de la intro (s) y tramos. */
-const T_WIRE = 0.55; // aparece la malla
-const T_REVEAL_START = 0.7;
-const T_REVEAL_END = 3.1; // el frente ha llegado a todo
-const T_END = 3.6;
+/**
+ * Tiempos de la intro (s). Los comparte la cuadrícula 2D de la página
+ * (intro-overlay.ts) para que el frente avance a la vez en 3D y en 2D.
+ */
+export const INTRO_T = {
+  wireIn: 1.6, // la malla blanca termina de aparecer
+  consIn: [0.5, 2.2] as const, // líneas de construcción naranjas
+  consOut: [4.8, 6.4] as const,
+  revealStart: 1.9, // el frente sale del centro del portal
+  revealEnd: 6.2, // ha llegado a todo
+  end: 7.2,
+};
+const T_WIRE = INTRO_T.wireIn;
+const T_REVEAL_START = INTRO_T.revealStart;
+const T_REVEAL_END = INTRO_T.revealEnd;
+const T_END = INTRO_T.end;
 const R_MAX = 12; // m desde el centro del portal (alcanza portátil y móvil, junto a la cámara)
 
 const smooth = (a: number, b: number, x: number) => {
@@ -59,6 +70,7 @@ export function setupIntro(scene: Scene, model: Object3D, camera: PerspectiveCam
     uReveal: { value: -1 },
     uRevealCenter: { value: center.clone() },
     uWire: { value: 0 },
+    uWireR: { value: 0 }, // radio hasta el que ya se ha dibujado la malla
     uCons: { value: 0 },
   };
 
@@ -85,7 +97,7 @@ export function setupIntro(scene: Scene, model: Object3D, camera: PerspectiveCam
         .replace('void main() {', 'void main() {\n  float rvD = distance(vRevealPos, uRevealCenter);\n  if (rvD > uReveal) discard;')
         .replace(
           '#include <dithering_fragment>',
-          '#include <dithering_fragment>\n  gl_FragColor.rgb += vec3(0.55, 0.32, 1.0) * exp(-max(uReveal - rvD, 0.0) / 0.12) * 1.6;',
+          '#include <dithering_fragment>\n  gl_FragColor.rgb += vec3(1.0, 0.97, 1.0) * exp(-max(uReveal - rvD, 0.0) / 0.35) * 1.8;',
         );
     };
     m.customProgramCacheKey = () => 'hero-reveal';
@@ -106,7 +118,7 @@ export function setupIntro(scene: Scene, model: Object3D, camera: PerspectiveCam
 
   // ── Malla de alambre (aristas de cada modelo) ──
   const wireMat = new ShaderMaterial({
-    uniforms: { uReveal: REVEAL.uReveal, uRevealCenter: REVEAL.uRevealCenter, uWire: REVEAL.uWire },
+    uniforms: { uReveal: REVEAL.uReveal, uRevealCenter: REVEAL.uRevealCenter, uWire: REVEAL.uWire, uWireR: REVEAL.uWireR },
     transparent: true,
     depthWrite: false,
     blending: CustomBlending,
@@ -114,12 +126,13 @@ export function setupIntro(scene: Scene, model: Object3D, camera: PerspectiveCam
     blendDst: OneFactor,
     vertexShader: /* glsl */ `varying vec3 vW; void main(){ vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
     fragmentShader: /* glsl */ `
-      varying vec3 vW; uniform float uReveal, uWire; uniform vec3 uRevealCenter;
+      varying vec3 vW; uniform float uReveal, uWire, uWireR; uniform vec3 uRevealCenter;
       void main(){
         float d = distance(vW, uRevealCenter);
-        float outside = step(uReveal, d);
+        float drawn = smoothstep(uWireR, uWireR - 0.5, d);   // la malla se dibuja desde el centro
+        float outside = step(uReveal, d) * drawn;
         float front = exp(-abs(d - uReveal) / 0.2) * step(0.0, uReveal);
-        vec3 c = (vec3(0.42, 0.26, 1.0) * 0.75 * outside + vec3(0.92, 0.85, 1.0) * front * 1.6) * uWire;
+        vec3 c = (vec3(0.9, 0.9, 0.95) * 0.7 * outside + vec3(1.0) * front * 1.8) * uWire;
         gl_FragColor = vec4(c, min(1.0, max(c.r, max(c.g, c.b))));
       }`,
   });
@@ -145,7 +158,7 @@ export function setupIntro(scene: Scene, model: Object3D, camera: PerspectiveCam
     blendSrc: OneFactor,
     blendDst: OneFactor,
     vertexShader: /* glsl */ `void main(){ gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
-    fragmentShader: /* glsl */ `uniform float uCons; void main(){ vec3 c = vec3(0.6, 0.48, 1.0) * 0.55 * uCons; gl_FragColor = vec4(c, max(c.r, max(c.g, c.b))); }`,
+    fragmentShader: /* glsl */ `uniform float uCons; void main(){ vec3 c = vec3(1.0, 0.42, 0.08) * 0.85 * uCons; gl_FragColor = vec4(c, max(c.r, max(c.g, c.b))); }`,
   });
   const labels: SpriteMaterial[] = [];
   if (!light) {
@@ -171,7 +184,7 @@ export function setupIntro(scene: Scene, model: Object3D, camera: PerspectiveCam
       cv.height = 32;
       const ctx = cv.getContext('2d')!;
       ctx.font = '600 20px "JetBrains Mono Variable", monospace';
-      ctx.fillStyle = '#d8ccff';
+      ctx.fillStyle = '#ff8a3d';
       ctx.textBaseline = 'middle';
       ctx.fillText(String(((i * 37 + 11) % 89) + 10), 6, 16);
       const tex = new CanvasTexture(cv);
@@ -233,8 +246,9 @@ export function setupIntro(scene: Scene, model: Object3D, camera: PerspectiveCam
       if (t0 === -2) t0 = t;
       const e = (t - t0) * speed;
       if (e >= T_END) return finish();
-      REVEAL.uWire.value = smooth(0, T_WIRE, e) * (1 - smooth(T_REVEAL_END - 0.4, T_END, e));
-      REVEAL.uCons.value = smooth(0.2, 0.8, e) * (1 - smooth(1.6, 2.6, e));
+      REVEAL.uWireR.value = smooth(0, T_WIRE, e) * (R_MAX + 1);
+      REVEAL.uWire.value = smooth(0, 0.3, e) * (1 - smooth(T_REVEAL_END - 0.4, T_END, e));
+      REVEAL.uCons.value = smooth(INTRO_T.consIn[0], INTRO_T.consIn[1], e) * (1 - smooth(INTRO_T.consOut[0], INTRO_T.consOut[1], e));
       labels.forEach((l) => (l.opacity = REVEAL.uCons.value * 0.9));
       const p = easeInOut(Math.min(1, Math.max(0, (e - T_REVEAL_START) / (T_REVEAL_END - T_REVEAL_START))));
       REVEAL.uReveal.value = e < T_REVEAL_START ? -1 : p * R_MAX;
