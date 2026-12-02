@@ -12,3 +12,6 @@ assets-src/terrain/*.f32
 # intermedios regenerables con `npm run terrain` (mapas de 16 bits, mapas horneados y mallas sin comprimir)
 assets-src/terrain/
 assets-src/meshes/
+
+# capturas y vídeos de referencia (no se versionan)
+media/
