@@ -17,14 +17,14 @@ const mb = (b) => (b / 1048576).toFixed(2).padStart(6) + ' MB';
 
 // Qué descarga cada perfil (ver src/core/Quality.ts y la carga por etapas de src/main.ts).
 const CORE = [/^index\.html$/, /^assets\/index-[^/]+\.(js|css)$/, /^assets\/[^/]+\.woff2$/, /^assets\/noise\/(detail32|blue64)\.bin$/, /^assets\/terrain\/(terrain\.json|height512\.bin)$/, /^assets\/fonts\//, /^assets\/brand\//, /^basis\//, /^favicon/];
-const STAGE_A = [...CORE, /mountain_lod2\.glb$/, /around\.glb$/, /hero_maps_512\.ktx2$/, /full_maps_512\.ktx2$/];
+const STAGE_A = [...CORE, /mountain_lod2\.glb$/, /around\.glb$/, /hero_maps_512\.ktx2$/, /full_maps_512\.ktx2$/, /_masks_512\.ktx2$/];
 const BIG = /shape128\.bin$/, SMALL = /shape64\.bin$/;
 // el viento se descarga tras pulsar «Entrar»: cuenta en el total (un formato: Opus, o AAC en Safari)
 const AUDIO = /^assets\/audio\/.*\.ogg$/;
 const profiles = {
-  'escritorio (alto)': { initial: [...STAGE_A, BIG], total: [...STAGE_A, BIG, AUDIO, /mountain_lod0\.glb$/, /hero_maps_4096\.ktx2$/, /full_maps_2048\.ktx2$/], limits: [5, 25] },
-  'escritorio (medio)': { initial: [...STAGE_A, BIG], total: [...STAGE_A, BIG, AUDIO, /mountain_lod1\.glb$/, /hero_maps_2048\.ktx2$/, /full_maps_1024\.ktx2$/], limits: [5, 25] },
-  'móvil (bajo)': { initial: [...STAGE_A, SMALL], total: [...STAGE_A, SMALL, AUDIO, /hero_maps_2048\.ktx2$/, /full_maps_1024\.ktx2$/], limits: [3, 12] },
+  'escritorio (alto)': { initial: [...STAGE_A, BIG], total: [...STAGE_A, BIG, AUDIO, /mountain_lod0\.glb$/, /hero_maps_4096\.ktx2$/, /full_maps_2048\.ktx2$/, /hero_masks_2048\.ktx2$/, /full_masks_1024\.ktx2$/], limits: [5, 25] },
+  'escritorio (medio)': { initial: [...STAGE_A, BIG], total: [...STAGE_A, BIG, AUDIO, /mountain_lod1\.glb$/, /hero_maps_2048\.ktx2$/, /full_maps_1024\.ktx2$/, /hero_masks_1024\.ktx2$/, /full_masks_1024\.ktx2$/], limits: [5, 25] },
+  'móvil (bajo)': { initial: [...STAGE_A, SMALL], total: [...STAGE_A, SMALL, AUDIO, /hero_maps_2048\.ktx2$/, /full_maps_1024\.ktx2$/, /hero_masks_1024\.ktx2$/, /full_masks_1024\.ktx2$/], limits: [3, 12] },
 };
 // Las fuentes woff2 se cuentan solo en su subconjunto latino (el navegador no descarga los demás).
 const latinOnly = (b, re) => b - files.filter((f) => /\.woff2$/.test(f.path) && !/latin-wght-normal/.test(f.path) && re.some((r) => r.test(f.path))).reduce((s, f) => s + f.bytes, 0);

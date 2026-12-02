@@ -59,14 +59,15 @@ async function boot() {
 
   // ── Etapa A: lo mínimo para entrar. El primer plano es niebla: bastan la malla ligera y mapas de 512² ──
   // barra de progreso: cada recurso cargado y cada plano precompilado cuenta un paso
-  const STEPS = 7 + 8 + 3;
+  const STEPS = 9 + 8 + 4;
   let done = 0;
   const step = () => { ui.progress = Math.min(1, ++done / STEPS); };
   const track = <T>(p: Promise<T>) => p.then((v) => { step(); return v; });
-  const [terrain, noise, hud, geoLow, geoAround, heroMaps, fullMaps] = await Promise.all([
+  const [terrain, noise, hud, geoLow, geoAround, heroMaps, fullMaps, heroMasks, fullMasks] = await Promise.all([
     track(Terrain.load()), track(loadNoise(quality.tier === 'low')), track(Hud.create()),
     track(loadGeometry('meshes/mountain_lod2.glb')), track(loadGeometry('meshes/around.glb')),
     track(loadDataMap('terrain/hero_maps_512.ktx2')), track(loadDataMap('terrain/full_maps_512.ktx2')),
+    track(loadDataMap('terrain/hero_masks_512.ktx2')), track(loadDataMap('terrain/full_masks_512.ktx2')),
   ]);
   // El altímetro y las frases se pintan ahora en HTML (nítidos a cualquier resolución); el HUD de WebGL queda apagado.
   hud.visible = false;
@@ -81,7 +82,7 @@ async function boot() {
   scene.background = new THREE.Color(0x000000);
   const camera = new THREE.PerspectiveCamera(48, 1, 2, 90000);
 
-  const mountainMat = createMountainMaterial(terrain, noise, heroMaps, fullMaps, { texture: forestMask(terrain), span: FOREST_SPAN });
+  const mountainMat = createMountainMaterial(terrain, noise, heroMaps, fullMaps, heroMasks, fullMasks, { texture: forestMask(terrain), span: FOREST_SPAN });
   const mat = mountainMat.material;
   const mountain = new THREE.Mesh(geoLow, mat);
   const around = new THREE.Mesh(geoAround, mat);
@@ -144,7 +145,7 @@ async function boot() {
   let last = performance.now(), frame = 0, time = 0, uiClock = 0;
   const frameTimes = new Float32Array(120);
   const api = {
-    backend, progress, clouds, compositor, env, day, camera, scene, renderer, hud, input, ui, hover, hole, forest, village, quality, adaptive, mountain, wind,
+    backend, params, progress, clouds, compositor, env, day, camera, scene, renderer, hud, input, ui, hover, hole, forest, village, quality, adaptive, mountain, wind,
     /** etapa de carga: 'a' al entrar, 'b' con la calidad final */
     stage: 'a',
     get p() { return progress.value; },
@@ -173,6 +174,7 @@ async function boot() {
     day.update(p);
     updateEnv(day, p, time);
     clouds.update(p, time);
+    if (params.noclouds) for (const b of clouds.layerB) b.x = 0;
     clouds.setMotion(progress.velocity);
     compositor.u.exposure.value = day.exposure * api.exposureScale;
 
@@ -316,6 +318,13 @@ async function boot() {
       renderer.initTexture(full);
       await nextFrame();
       mountainMat.setMaps(undefined, full);
+    }
+    step();
+    for (const [file, hero] of [[`terrain/hero_masks_${quality.heroMasks}.ktx2`, true], ['terrain/full_masks_1024.ktx2', false]] as const) {
+      const m = await loadDataMap(file);
+      renderer.initTexture(m);
+      await nextFrame();
+      if (hero) mountainMat.setMaps(undefined, undefined, m); else mountainMat.setMaps(undefined, undefined, undefined, m);
     }
     step();
     api.stage = 'b';

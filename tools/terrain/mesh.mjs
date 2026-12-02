@@ -114,14 +114,43 @@ function glb(name, positions, indices) {
 }
 
 /** Compacta los vértices usados y escribe el archivo. */
-function write(name, tris, grid, size, span, yOffset = 0) {
+const hash3 = (x, y, z) => { let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 1274126177)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+function vnoise3(x, y, z) {
+  const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z), fx = x - ix, fy = y - iy, fz = z - iz;
+  const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), w = fz * fz * (3 - 2 * fz);
+  const l = (a, b, t) => a + (b - a) * t;
+  return l(l(l(hash3(ix, iy, iz), hash3(ix + 1, iy, iz), u), l(hash3(ix, iy + 1, iz), hash3(ix + 1, iy + 1, iz), u), v),
+    l(l(hash3(ix, iy, iz + 1), hash3(ix + 1, iy, iz + 1), u), l(hash3(ix, iy + 1, iz + 1), hash3(ix + 1, iy + 1, iz + 1), u), v), w);
+}
+/**
+ * Relieve 3D de las paredes: un mapa de alturas no puede tener extraplomos ni repisas voladas. En las caras de más
+ * de ~50° cada vértice se desplaza en horizontal, hacia fuera o hacia dentro, siguiendo los estratos y un ruido
+ * de bloques. Devuelve [dx, dz] en metros. La amplitud queda por debajo del paso de la rejilla: no hay pliegues.
+ */
+function wallOffset(grid, size, span, v) {
+  const i = v % size, j = Math.floor(v / size);
+  if (i < 2 || j < 2 || i > size - 3 || j > size - 3) return [0, 0];
+  const sp = span / (size - 1);
+  const gx = (grid[v + 1] - grid[v - 1]) / (2 * sp), gz = (grid[v + size] - grid[v - size]) / (2 * sp), sl = Math.hypot(gx, gz);
+  const t = Math.min(1, Math.max(0, (sl - 1.2) / 0.8)), wall = t * t * (3 - 2 * t);
+  if (wall <= 0) return [0, 0];
+  const x = (i / (size - 1) - 0.5) * span, z = (j / (size - 1) - 0.5) * span, y = grid[v];
+  const dip = y + 0.16 * x - 0.09 * z;
+  const beds = Math.sin(dip / 9.5) * 0.6 + Math.sin(dip / 23 + 1.3) * 0.4; // bancos duros que sobresalen
+  const blocks = vnoise3(x / 26, y / 40, z / 26) - 0.5;
+  const amount = wall * (2.6 * beds + 4.2 * blocks) * Math.min(1, sp / 4.9 + 0.2);
+  return [(-gx / sl) * amount, (-gz / sl) * amount];
+}
+
+function write(name, tris, grid, size, span, yOffset = 0, walls = false) {
   const remap = new Int32Array(size * size).fill(-1);
   const pos = [], idx = new Uint32Array(tris.length);
   for (let i = 0; i < tris.length; i++) {
     const v = tris[i];
     if (remap[v] < 0) {
       remap[v] = pos.length / 3;
-      pos.push(((v % size) / (size - 1) - 0.5) * span, grid[v] + yOffset, (Math.floor(v / size) / (size - 1) - 0.5) * span);
+      const [ox, oz] = walls ? wallOffset(grid, size, span, v) : [0, 0];
+      pos.push(((v % size) / (size - 1) - 0.5) * span + ox, grid[v] + yOffset, (Math.floor(v / size) / (size - 1) - 0.5) * span + oz);
     }
     idx[i] = remap[v];
   }
@@ -143,10 +172,10 @@ console.time('zona central');
 {
   const G = 2049, grid = toVertexGrid(read('hero.f32'), meta.heroSize, G);
   const rtin = new Rtin(grid, G);
-  for (const [name, budget] of [['mountain_lod0', 400000], ['mountain_lod1', 120000], ['mountain_lod2', 30000]]) {
+  for (const [name, budget] of [['mountain_lod0', 1000000], ['mountain_lod1', 120000], ['mountain_lod2', 30000]]) {
     const m = rtin.forBudget(budget);
     console.log(`  error máximo ${m.error.toFixed(2)} m`);
-    write(name, m.tris, grid, G, meta.heroSpan);
+    write(name, m.tris, grid, G, meta.heroSpan, 0, true);
   }
 }
 console.timeEnd('zona central');

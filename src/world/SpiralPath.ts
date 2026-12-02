@@ -7,11 +7,11 @@ const EYE = 3; // la altitud 0 del altímetro es la cámara a 3 m del suelo del 
 // Dirección de cámara por plano (provisional: la versión definitiva es la curva ajustada en Blender).
 // Distancia horizontal a la roca.
 const clearance = keyed([
-  [0, 260], [0.08, 620], [0.16, 820], [0.22, 1350], [0.3, 1550], [0.38, 1250], [0.42, 900], [0.47, 700], [0.53, 850],
+  [0, 260], [0.08, 620], [0.16, 820], [0.22, 1350], [0.3, 1550], [0.38, 1250], [0.42, 1150], [0.47, 1150], [0.53, 1150],
   [0.58, 1500], [0.615, 1900], [0.66, 1500], [0.72, 1250], [0.8, 1200], [0.92, 1100], [1, 900],
 ]);
 // Altura del punto del eje al que mira la cámara: la cima arriba, el cuerpo de la montaña al bajar.
-const aimHeight = keyed([[0, 2700], [0.08, 2640], [0.2, 2350], [0.4, 2000], [0.47, 2000], [0.6, 1600], [0.8, 1320], [0.92, 1250], [1, 1200]]);
+const aimHeight = keyed([[0, 2700], [0.08, 2640], [0.2, 2350], [0.4, 2050], [0.47, 2150], [0.53, 1950], [0.6, 1600], [0.8, 1320], [0.92, 1250], [1, 1200]]);
 // Adelanto del objetivo en el sentido de la marcha, como fracción del radio (0 = el eje exacto).
 const aimLead = keyed([[0, 0.02], [0.2, 0.1], [0.5, 0.12], [0.9, 0.1], [1, 0.06]]);
 

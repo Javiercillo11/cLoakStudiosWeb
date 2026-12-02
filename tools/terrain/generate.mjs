@@ -23,6 +23,26 @@ const PEAK = 2900; // altura de la cima sobre el valle
 const MAX_H = 3200; // rango codificado en 16 bits
 const SEED = 4607;
 
+function crcTable() { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; }
+const CRC = crcTable();
+function crc32(buf) { let c = 0xffffffff; for (let i = 0; i < buf.length; i++) c = CRC[(c ^ buf[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+function chunk(type, data) {
+  const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
+  const td = Buffer.concat([Buffer.from(type), data]);
+  const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(td));
+  return Buffer.concat([len, td, crc]);
+}
+/** PNG mínimo: gris de 8 o 16 bits, o RGB de 8 bits. */
+function png(w, h, bitDepth, colorType, raw) {
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = bitDepth; ihdr[9] = colorType;
+  const stride = raw.length / h;
+  const rows = Buffer.alloc((stride + 1) * h);
+  for (let y = 0; y < h; y++) raw.copy(rows, y * (stride + 1) + 1, y * stride, (y + 1) * stride);
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(rows, { level: 6 })), chunk('IEND', Buffer.alloc(0))]);
+}
+
+
 // ── ruido ────────────────────────────────────────────────────────────────────
 function hash2(x, y, s) {
   let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 1274126177)) | 0;
@@ -56,38 +76,108 @@ function ridged(x, y, oct, s, gain = 0.5, lac = 2.07) {
   return sum / n;
 }
 
-// ── forma base ───────────────────────────────────────────────────────────────
-// Aristas principales: ángulo (rad), alcance relativo y agudeza. Ángulos desiguales para que no parezca una estrella.
-const ARETES = [
-  { a: 0.42, reach: 0.34, w: 0.20 },
-  { a: 1.95, reach: 0.46, w: 0.17 }, // arista de la cresta (hombro a 1.200 m)
-  { a: 3.55, reach: 0.30, w: 0.22 },
-  { a: 4.85, reach: 0.40, w: 0.16 },
-  { a: 5.75, reach: 0.18, w: 0.12 },
-];
-const R0 = 4300; // radio base de la falda
+// ── forma base: esqueleto geológico ──────────────────────────────────────────
+// La montaña no sale de un perfil radial (eso da un cono): sale de sus aristas. Cada arista es una polilínea
+// 3D que baja de la cima; de ella cuelga una ladera con su propio perfil a cada lado. La altura es la
+// envolvente de todas: donde dos laderas se cortan nace un circo o un corredor, como en un horn glaciar.
 export const SHOULDER = { angle: 1.95, r: 2550, alt: 1280 };
+const SUMMIT = [150, -110]; // la cima no está sobre el eje
+// perfil de ladera [A, L, sAlta, sBaja]: caída(d) = A·(1 − e^(−d/L)) + s·d, con s según la altura de la arista.
+// Arriba las caras son más empinadas que las crestas (si no, el cono de la cima se come las aristas); abajo se tienden.
+const FACE = [250, 200, 1.25, 0.55], WALL = [600, 180, 1.0, 0.5], SNOW = [120, 300, 1.0, 0.5], SPUR = [150, 150, 0.85, 0.6];
+// nodos [ángulo (rad), distancia al eje (m), altura (m)]; `ccw`/`cw` = perfil hacia ángulos crecientes/decrecientes
+const RIDGES = [
+  // arista del hombro (antecima a 1.280 m, mirador de la cresta)
+  { n: [[1.95, 0, 2900], [2.02, 480, 2520], [1.9, 1050, 2010], [1.98, 1650, 1520], [1.93, 2100, 1190], [1.95, 2550, 1270], [2.03, 3150, 880], [1.9, 3900, 470], [1.98, 4700, 170], [1.95, 5500, 20]], ccw: FACE, cw: SNOW, rough: 70 },
+  // arista larga con una segunda cumbre
+  { n: [[0.42, 0, 2900], [0.5, 520, 2480], [0.36, 1150, 2120], [0.45, 1700, 2230], [0.4, 2250, 1700], [0.52, 3000, 1120], [0.38, 3900, 560], [0.45, 4800, 170], [0.42, 5500, 20]], ccw: FACE, cw: FACE, rough: 90 },
+  // arista corta y empinada; a su izquierda, la gran pared
+  { n: [[3.55, 0, 2900], [3.48, 420, 2380], [3.62, 1000, 1760], [3.5, 1700, 1240], [3.6, 2500, 800], [3.5, 3400, 380], [3.58, 4300, 110], [3.55, 5000, 10]], ccw: WALL, cw: FACE, rough: 80 },
+  // arista cimera casi horizontal (antecima) y después caída fuerte
+  { n: [[4.85, 0, 2900], [4.9, 380, 2790], [4.8, 760, 2560], [4.92, 1250, 2050], [4.8, 1900, 1560], [4.9, 2700, 1010], [4.82, 3600, 480], [4.88, 4500, 140], [4.85, 5300, 10]], ccw: SNOW, cw: WALL, rough: 60 },
+  // espolones que parten las caras anchas
+  { n: [[2.6, 700, 1880], [2.75, 1300, 1500], [2.7, 2000, 1050], [2.82, 2900, 560], [2.75, 3800, 180], [2.75, 4600, 10]], ccw: SPUR, cw: SPUR, rough: 60 },
+  { n: [[5.6, 900, 1950], [5.75, 1500, 1500], [5.7, 2300, 980], [5.8, 3200, 470], [5.75, 4200, 110], [5.75, 4900, 10]], ccw: SPUR, cw: SPUR, rough: 60 },
+  { n: [[1.1, 800, 1800], [1.22, 1500, 1350], [1.15, 2400, 820], [1.25, 3300, 380], [1.2, 4200, 90], [1.2, 4900, 10]], ccw: SPUR, cw: SPUR, rough: 60 },
+  { n: [[4.2, 1900, 820], [4.25, 2700, 520], [4.15, 3600, 220], [4.2, 4500, 20]], ccw: SPUR, cw: SPUR, rough: 40 },
+];
+// polilíneas finas: Catmull-Rom entre nodos, con la cresta dentada (gendarmes y brechas) y un trazado que serpentea
+const SKELETON = RIDGES.map((rd, id) => {
+  const pts = rd.n.map(([a, r, h]) => { const k = 1 - smooth(0, 1500, r); return [SUMMIT[0] * k + Math.cos(a) * r, SUMMIT[1] * k + Math.sin(a) * r, h]; });
+  const cr = (p0, p1, p2, p3, t) => 0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t);
+  const fine = [];
+  let s = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+    const len = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]), div = Math.max(2, Math.round(len / 170));
+    for (let j = 0; j < div + (i === pts.length - 2 ? 1 : 0); j++) {
+      const t = j / div, sj = s + len * t;
+      const x = cr(p0[0], p1[0], p2[0], p3[0], t), z = cr(p0[1], p1[1], p2[1], p3[1], t);
+      // en los tramos altos la interpolación no debe pasarse de la altura de los nodos
+      const h = lerp(p1[2], p2[2], t * t * (3 - 2 * t));
+      const k = smooth(0, 260, sj) * smooth(0, 500, h); // ni la cima ni el pie se tocan
+      const tx = (p2[0] - p1[0]) / len, tz = (p2[1] - p1[1]) / len;
+      const side = 70 * gnoise(sj / 520, id * 7.3 + 0.5, SEED + 200) * k;
+      const crest = rd.rough * (gnoise(sj / 240, id * 3.1 + 0.5, SEED + 201) * 0.9 + gnoise(sj / 75, id * 5.7 + 0.5, SEED + 202) * 0.4) * k;
+      fine.push([x - tz * side, z + tx * side, h + crest]);
+    }
+    s += len;
+  }
+  const segs = [];
+  for (let i = 0; i < fine.length - 1; i++) {
+    const [ax, az, h0] = fine[i], [bx, bz, h1] = fine[i + 1], ex = bx - ax, ez = bz - az;
+    segs.push({ ax, az, ex, ez, inv: 1 / (ex * ex + ez * ez), h0, h1, hmax: Math.max(h0, h1) });
+  }
+  return { segs, ccw: rd.ccw, cw: rd.cw, smin: Math.min(rd.ccw[3], rd.cw[3]) };
+});
 const angDiff = (a, b) => { let d = a - b; d -= Math.PI * 2 * Math.round(d / (Math.PI * 2)); return d; };
+// inclinación del cuerpo por caras [ángulo, ancho, factor]: la gran pared es más vertical, la cara del glaciar más tendida
+const BODY = [[4.2, 0.5, 0.38], [5.3, 0.4, -0.14], [2.75, 0.5, 0.12], [1.2, 0.5, -0.06], [6.1, 0.3, 0.2]];
+const smax = (a, b, k) => Math.max(a, b) + Math.max(0, k - Math.abs(a - b)) ** 2 / (4 * k);
+
+/** Envolvente de las laderas que cuelgan de las aristas. */
+function tents(x, z) {
+  let all = -1e9;
+  for (const rd of SKELETON) {
+    let best = -1e9;
+    for (const g of rd.segs) {
+      const px = x - g.ax, pz = z - g.az;
+      let t = (px * g.ex + pz * g.ez) * g.inv; t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const d = Math.hypot(px - g.ex * t, pz - g.ez * t);
+      if (g.hmax - rd.smin * d < best) continue; // ni en el mejor caso supera a lo ya encontrado
+      const f = g.ex * pz - g.ez * px > 0 ? rd.ccw : rd.cw;
+      const hr = g.h0 + (g.h1 - g.h0) * t;
+      const h = hr - (f[0] * (1 - Math.exp(-d / f[1])) + (f[3] + (f[2] - f[3]) * smooth(900, 2300, hr)) * d);
+      if (h > best) best = h;
+    }
+    all = all < -1e8 ? best : smax(all, best, 60);
+  }
+  return all;
+}
 
 function baseHeight(x, z) {
-  // deformación de dominio para romper la simetría
-  const wx = x + 520 * fbm(x / 3100 + 7.1, z / 3100 - 2.3, 4, SEED + 1);
-  const wz = z + 520 * fbm(x / 3100 - 5.7, z / 3100 + 9.4, 4, SEED + 2);
+  // deformación de dominio a dos escalas: ni las aristas ni las caras son regulares
+  const wx = x + 520 * fbm(x / 3100 + 7.1, z / 3100 - 2.3, 4, SEED + 1) + 110 * fbm(x / 640 - 3.3, z / 640 + 1.9, 3, SEED + 3);
+  const wz = z + 520 * fbm(x / 3100 - 5.7, z / 3100 + 9.4, 4, SEED + 2) + 110 * fbm(x / 640 + 8.2, z / 640 - 6.1, 3, SEED + 4);
   const r = Math.hypot(wx, wz);
-  const th = Math.atan2(wz, wx);
-
-  // radio de la falda en forma de estrella irregular: más largo sobre las aristas
-  let star = 0;
-  for (const k of ARETES) {
-    const bend = 0.22 * Math.sin(r / 1500 + k.a * 3.1); // las aristas no son rectas
-    const d = Math.abs(angDiff(th, k.a + bend));
-    star += k.reach * Math.exp(-d / k.w);
+  let h = tents(wx, wz);
+  // cuerpo de la pirámide: llena los circos entre aristas; cada cara tiene su inclinación
+  {
+    const bx = wx - SUMMIT[0], bz = wz - SUMMIT[1], br = Math.hypot(bx, bz), th = Math.atan2(bz, bx);
+    let m = 1;
+    for (const [a, w, k] of BODY) { const d = angDiff(th, a); m += k * Math.exp(-(d * d) / (w * w)); }
+    // perfil cóncavo: torre casi vertical arriba que se tiende hacia los circos
+    h = smax(h, 2900 - 70 * (1 - Math.exp(-br / 200)) - 1.4 * m * br + 0.00012 * Math.min(br, 3000) ** 2 + 0.00072 * Math.max(0, br - 3000), 50);
   }
-  const R = R0 * (1 + star);
-  const rho = clamp(r / R);
-  // perfil: pirámide empinada arriba (paredes de 50–60°), falda que se abre abajo
-  const prof = 0.6 * Math.pow(1 - rho, 2.2) + 0.4 * Math.pow(1 - rho, 1.05);
-  let h = PEAK * prof;
+  // zócalo: el macizo sobre el que se levanta el horn, de contorno irregular
+  const Rd = 4700 * (1 + 0.14 * fbm(wx / 4200 + 3.1, wz / 4200 - 8.4, 3, SEED + 5));
+  h = smax(h, 1150 * Math.pow(1 - clamp(r / Rd), 1.5), 140);
+  // glaciar colgante: una repisa de hielo a media cara que acaba en un frente de seracs
+  {
+    const gx = Math.cos(5.28) * 980, gz = Math.sin(5.28) * 980, d = Math.hypot(wx - gx, wz - gz);
+    h = smax(h, 2100 - 0.22 * d - 900 * smooth(250, 380, d), 30);
+  }
+  const rho = clamp(r / 5200);
 
   // hombro: antecima sobre la arista 2 con collado detrás; mirador de la cresta
   const sx = Math.cos(SHOULDER.angle) * SHOULDER.r, sz = Math.sin(SHOULDER.angle) * SHOULDER.r;
@@ -96,11 +186,11 @@ function baseHeight(x, z) {
   const bump = Math.exp(-(along * along) / (2 * 620 * 620) - (across * across) / (2 * 300 * 300));
   h = Math.max(h, lerp(h, SHOULDER.alt, bump * 0.95));
 
-  // relieve secundario: crestas y canales, más fuertes a media ladera y atenuados hacia la cima
+  // relieve secundario: contrafuertes y canales sobre la estructura, atenuados hacia la cima y el pie
   const band = smooth(0.0, 0.22, rho) * (1 - smooth(0.8, 1.0, rho));
   const rg = ridged(wx / 1900, wz / 1900, 7, SEED + 10);
-  h += (rg - 0.42) * 700 * band;
-  h += (ridged(wx / 640, wz / 640, 5, SEED + 20) - 0.5) * 150 * band * smooth(0.35, 0.7, rg);
+  h += (rg - 0.42) * 360 * band;
+  h += (ridged(wx / 640, wz / 640, 5, SEED + 20) - 0.5) * 120 * band * smooth(0.35, 0.7, rg);
 
   // valle: suelo casi plano con ondulación suave
   const floor = 26 + 22 * fbm(x / 2600, z / 2600, 3, SEED + 30) + 8 * fbm(x / 600, z / 600, 3, SEED + 31);
@@ -121,6 +211,20 @@ for (let j = 0; j < N; j++) {
   for (let i = 0; i < N; i++) H[j * N + i] = baseHeight((i + 0.5) * CELL - HALF, z);
 }
 console.timeEnd('base');
+function hillshade(F, n, cell, file) {
+  const M = 1024, f = n / M, raw = Buffer.alloc(M * M), L = [-0.55, 0.62, -0.56];
+  for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
+    const x = Math.min(n - 2, Math.max(1, Math.floor(i * f))), y = Math.min(n - 2, Math.max(1, Math.floor(j * f)));
+    const dx = (F[y * n + x + 1] - F[y * n + x - 1]) / (2 * cell), dz = (F[(y + 1) * n + x] - F[(y - 1) * n + x]) / (2 * cell);
+    const nl = 1 / Math.hypot(dx, 1, dz);
+    raw[j * M + i] = Math.round(255 * clamp(0.12 + 0.88 * clamp((-dx * L[0] + L[1] - dz * L[2]) * nl)) * (0.55 + 0.45 * clamp(F[y * n + x] / PEAK)));
+  }
+  mkdirSync(resolve(ROOT, 'assets-src/terrain'), { recursive: true });
+  writeFileSync(resolve(ROOT, 'assets-src/terrain', file), png(M, M, 8, 0, raw));
+}
+hillshade(H, N, CELL, 'preview_base.png');
+writeFileSync(resolve(ROOT, 'assets-src/terrain/base.f32'), Buffer.from(H.buffer));
+if (process.env.BASE_ONLY) process.exit(0);
 
 // ── erosión hidráulica por gotas (Beyer 2015) ────────────────────────────────
 function erode(F, n, cell, drops, spawnRadius, brushRadius, life, seed) {
@@ -213,7 +317,7 @@ function strataAndSnow(F, n, cell, ox, oz, snowMeters) {
     out[k] = F[k] + step * wall * 0.7;
   }
   F.set(out);
-  snowSmooth(F, n, cell, snowMeters, 0.85, 1.3);
+  if (snowMeters > 0) snowSmooth(F, n, cell, snowMeters, 0.85, 1.3);
 }
 
 /** Nieve acumulada: difusión de radio físico `meters` donde la pendiente lo permite; borra hoyos de la erosión. */
@@ -234,7 +338,117 @@ function snowSmooth(F, n, cell, meters, lo, hi) {
   }
 }
 
+/** Encaminamiento D8 (con elección aleatoria ponderada para no alinear los cauces con la rejilla) y área drenada. */
+function flowRoute(F, n, rnd) {
+  const nn = n * n;
+  let mn = Infinity, mx = -Infinity;
+  for (let k = 0; k < nn; k++) { const v = F[k]; if (v < mn) mn = v; if (v > mx) mx = v; }
+  const cnt = new Uint32Array(65537), key = new Uint16Array(nn), order = new Uint32Array(nn);
+  const sc = 65535 / Math.max(1e-6, mx - mn);
+  for (let k = 0; k < nn; k++) { const q = ((F[k] - mn) * sc) | 0; key[k] = q; cnt[q + 1]++; }
+  for (let q = 0; q < 65536; q++) cnt[q + 1] += cnt[q];
+  for (let k = 0; k < nn; k++) order[cnt[key[k]]++] = k; // de bajo a alto
+  const rec = new Int32Array(nn).fill(-1), area = new Float32Array(nn).fill(1);
+  const off = [-1, 1, -n, n, -n - 1, -n + 1, n - 1, n + 1], inv = [1, 1, 1, 1, Math.SQRT1_2, Math.SQRT1_2, Math.SQRT1_2, Math.SQRT1_2];
+  const w = new Float64Array(8);
+  for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) {
+    const k = j * n + i, h = F[k];
+    let sum = 0, bestW = 0, best = -1;
+    for (let o = 0; o < 8; o++) { const s = (h - F[k + off[o]]) * inv[o]; const ww = s > 0 ? s * s * s : 0; w[o] = ww; sum += ww; if (ww > bestW) { bestW = ww; best = o; } }
+    if (best < 0) continue;
+    if (rnd) { let t = rnd() * sum; for (let o = 0; o < 8; o++) { t -= w[o]; if (t <= 0 && w[o] > 0) { best = o; break; } } }
+    rec[k] = k + off[best];
+  }
+  for (let q = nn - 1; q >= 0; q--) { const k = order[q], r = rec[k]; if (r >= 0) area[r] += area[k]; }
+  return { order, rec, area };
+}
+
+/**
+ * Erosión fluvial por potencia de corriente: cada celda baja en proporción a (área drenada)^m · pendiente.
+ * Deja barrancos ramificados y aristas secundarias entre ellos. `a0` (ha) es el área a partir de la que hay cauce.
+ */
+function fluvial(F, n, cell, iters, K, a0, mask, seed) {
+  let rs = seed >>> 0;
+  const rnd = () => ((rs = (Math.imul(rs, 1664525) + 1013904223) >>> 0) / 4294967296);
+  const ha = (cell * cell) / 1e4 / a0;
+  for (let it = 0; it < iters; it++) {
+    const { order, rec, area } = flowRoute(F, n, rnd);
+    for (let q = 0; q < order.length; q++) {
+      const k = order[q], r = rec[k];
+      if (r < 0) continue;
+      const pw = Math.pow(area[k] * ha, 0.4) - 1;
+      if (pw <= 0) continue;
+      const drop = F[k] - F[r];
+      if (drop <= 0) continue;
+      const d = Math.abs(k - r), dist = (d === 1 || d === n ? 1 : Math.SQRT2) * cell;
+      F[k] -= Math.min(K * pw * Math.min(2, drop / dist) * (mask ? mask[k] : 1), drop * 0.6);
+    }
+    if (it % 4 === 3) thermal(F, n, cell, 62, 1); // los cauces de una celda se abren en V
+  }
+}
+
+/** Desenfoque de caja separable, dos pasadas (≈ gaussiano). */
+function blur(F, n, r) {
+  let a = new Float32Array(F), b = new Float32Array(n * n);
+  for (let pass = 0; pass < 2; pass++) {
+    for (let j = 0; j < n; j++) {
+      let s = 0; const row = j * n;
+      for (let i = -r; i <= r; i++) s += a[row + clamp(i, 0, n - 1)];
+      for (let i = 0; i < n; i++) { b[row + i] = s / (2 * r + 1); s += a[row + Math.min(n - 1, i + r + 1)] - a[row + Math.max(0, i - r)]; }
+    }
+    for (let i = 0; i < n; i++) {
+      let s = 0;
+      for (let j = -r; j <= r; j++) s += b[clamp(j, 0, n - 1) * n + i];
+      for (let j = 0; j < n; j++) { a[j * n + i] = s / (2 * r + 1); s += b[Math.min(n - 1, j + r + 1) * n + i] - b[Math.max(0, j - r) * n + i]; }
+    }
+  }
+  return a;
+}
+
+/**
+ * Manto de nieve (espesor en metros) sobre el terreno G. La nevada depende de la altitud; no se sostiene en
+ * paredes, el viento la barre de lo convexo y la deja en lo cóncavo, y los aludes la bajan hasta que la
+ * superficie queda por debajo del ángulo de reposo: conos al pie de los corredores, repisas cargadas.
+ */
+function snowLayer(G, n, cell, iters) {
+  const S = new Float32Array(n * n);
+  const B = blur(G, n, Math.max(1, Math.round(14 / cell)));
+  for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) {
+    const k = j * n + i;
+    const sl = Math.hypot(G[k + 1] - G[k - 1], G[k + n] - G[k - n]) / (2 * cell);
+    const conv = G[k] - B[k];
+    S[k] = Math.max(0, (1.6 + 3.2 * smooth(300, 2300, G[k])) * (1 - smooth(0.9, 1.5, sl)) * clamp(1 - conv / 6, 0.1, 1.8));
+  }
+  const lim = 0.95 * cell;
+  for (let it = 0; it < iters; it++) {
+    for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) {
+      const k = j * n + i, s = S[k];
+      if (s < 0.01) continue;
+      const t = G[k] + s;
+      let low = t, kk = -1;
+      let v = G[k - 1] + S[k - 1]; if (v < low) { low = v; kk = k - 1; }
+      v = G[k + 1] + S[k + 1]; if (v < low) { low = v; kk = k + 1; }
+      v = G[k - n] + S[k - n]; if (v < low) { low = v; kk = k - n; }
+      v = G[k + n] + S[k + n]; if (v < low) { low = v; kk = k + n; }
+      if (kk < 0 || t - low <= lim) continue;
+      const m = Math.min(s, (t - low - lim) * 0.3);
+      S[k] -= m; S[kk] += m;
+    }
+  }
+  return S;
+}
+
 console.time('erosion');
+const H0 = new Float32Array(H); // forma analítica: de ella sale después el filo de las aristas a alta resolución
+{
+  // la erosión fluvial trabaja en la montaña y en las cordilleras, no en el fondo del valle
+  const mask = new Float32Array(N * N);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const rr = Math.hypot((i + 0.5) * CELL - HALF, (j + 0.5) * CELL - HALF);
+    mask[j * N + i] = Math.max(1 - smooth(4700, 5600, rr), smooth(7400, 8600, rr)) * smooth(0, 6, Math.min(i, j, N - 1 - i, N - 1 - j));
+  }
+  fluvial(H, N, CELL, 22, 1.3, 1, mask, SEED + 90);
+}
 erode(H, N, CELL, DROPS, 7200, Math.max(2, Math.round((N / 1024) * 1.5)), 90, SEED);
 thermal(H, N, CELL, 68, 6);
 // la erosión gruesa deja hoyos del tamaño del pincel: desenfoque ligero en todo el campo y nieve en lo tendido
@@ -253,7 +467,21 @@ console.time('hero');
     const fx = ((i + 0.5) * HCELL - HSPAN / 2 + HALF) / CELL - 0.5, fy = ((j + 0.5) * HCELL - HSPAN / 2 + HALF) / CELL - 0.5;
     const ix = Math.floor(fx), iy = Math.floor(fy), tx = fx - ix, ty = fy - iy;
     for (let r = 0; r < 4; r++) { const k = (iy - 1 + r) * N + ix; row[r] = cr(H[k - 1], H[k], H[k + 1], H[k + 2], tx); }
-    HH[j * HN + i] = cr(row[0], row[1], row[2], row[3], ty);
+    const up = cr(row[0], row[1], row[2], row[3], ty);
+    // filo de las aristas: lo que la forma analítica tiene por debajo de la celda gruesa se devuelve aquí
+    for (let r = 0; r < 4; r++) { const k = (iy - 1 + r) * N + ix; row[r] = cr(H0[k - 1], H0[k], H0[k + 1], H0[k + 2], tx); }
+    const x = (i + 0.5) * HCELL - HSPAN / 2, z = (j + 0.5) * HCELL - HSPAN / 2;
+    const edge = smooth(0, 500, HSPAN / 2 - Math.max(Math.abs(x), Math.abs(z)));
+    const resid = edge > 0 && up > 120 ? clamp(baseHeight(x, z) - cr(row[0], row[1], row[2], row[3], ty), -40, 40) * edge : 0;
+    HH[j * HN + i] = up + resid;
+  }
+  {
+    const mask = new Float32Array(HN * HN);
+    for (let j = 0; j < HN; j++) for (let i = 0; i < HN; i++) {
+      const x = (i + 0.5) * HCELL - HSPAN / 2, z = (j + 0.5) * HCELL - HSPAN / 2;
+      mask[j * HN + i] = smooth(0, 600, HSPAN / 2 - Math.max(Math.abs(x), Math.abs(z))) * (1 - smooth(4500, 4950, Math.hypot(x, z)));
+    }
+    fluvial(HH, HN, HCELL, 10, 0.45, 0.12, mask, SEED + 91);
   }
   // microrrelieve de roca: fracturas y aristas pequeñas solo donde hay pendiente
   const base = new Float32Array(HH);
@@ -263,12 +491,15 @@ console.time('hero');
     const rock = smooth(0.95, 1.6, sl);
     if (rock <= 0) continue;
     const edge = smooth(0, 500, HSPAN / 2 - Math.max(Math.abs(x), Math.abs(z)));
-    const d = (ridged(x / 130, z / 130, 5, SEED + 80) - 0.5) * 34 + (ridged(x / 38, z / 38, 4, SEED + 81) - 0.5) * 9;
+    // acanaladuras: costillas y canales que bajan en abanico desde la cima (ruido sobre el ángulo, sin costura)
+    const bx = x - SUMMIT[0], bz = z - SUMMIT[1], rr = Math.hypot(bx, bz) + 1e-6;
+    const flute = (ridged((bx / rr) * 14 + rr / 1500, (bz / rr) * 14 - rr / 1500, 4, SEED + 82) - 0.5) * 46 * smooth(180, 520, rr);
+    const d = flute + (ridged(x / 130, z / 130, 5, SEED + 80) - 0.5) * 44 + (ridged(x / 38, z / 38, 4, SEED + 81) - 0.5) * 12;
     HH[k] += d * rock * edge;
   }
   erode(HH, HN, HCELL, Math.round(DROPS * 0.4), 4700, 3, 110, SEED + 5);
   thermal(HH, HN, HCELL, 72, 4);
-  strataAndSnow(HH, HN, HCELL, -HSPAN / 2, -HSPAN / 2, 14);
+  strataAndSnow(HH, HN, HCELL, -HSPAN / 2, -HSPAN / 2, 0);
   // antimoteado: la erosión fina deja celdas sueltas hundidas
   {
     const t = new Float32Array(HH);
@@ -281,7 +512,7 @@ console.time('hero');
 console.timeEnd('hero');
 
 // el campo completo recibe los mismos estratos y nieve a su escala, y después la zona central promediada
-strataAndSnow(H, N, CELL, -HALF, -HALF, 16);
+strataAndSnow(H, N, CELL, -HALF, -HALF, 0);
 {
   const f = CELL / HCELL;
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
@@ -303,6 +534,20 @@ strataAndSnow(H, N, CELL, -HALF, -HALF, 16);
     HH[j * HN + i] = lerp(full, HH[j * HN + i], smooth(0, 350, m));
   }
 }
+
+// ── nieve: manto simulado sobre el terreno desnudo, y mapas de máscaras para el material ──
+console.time('nieve');
+const u8 = (A, f) => { const o = Buffer.alloc(A.length); for (let k = 0; k < A.length; k++) o[k] = Math.round(clamp(f(A[k])) * 255); return o; };
+const flowOf = (F, n) => u8(flowRoute(F, n, null).area, (a) => Math.log2(a) / 16);
+const HERO_FLOW = flowOf(HH, HN), FULL_FLOW = flowOf(H, N);
+const SH = snowLayer(HH, HN, HCELL, 40), SF = snowLayer(H, N, CELL, 12);
+for (let k = 0; k < HH.length; k++) HH[k] += SH[k];
+for (let k = 0; k < H.length; k++) H[k] += SF[k];
+// la nieve asentada no conserva el grano del terreno que tapa
+snowSmooth(HH, HN, HCELL, 9, 0.8, 1.2);
+snowSmooth(H, N, CELL, 16, 0.8, 1.2);
+const HERO_SNOW = u8(SH, (v) => v / 3), FULL_SNOW = u8(SF, (v) => v / 3);
+console.timeEnd('nieve');
 
 // ── río: cauce con meandros por el valle, y pueblo junto a él ─────────────────
 const river = [];
@@ -344,25 +589,6 @@ let hmin = Infinity, hmax = -Infinity;
 for (const v of H) { if (v < hmin) hmin = v; if (v > hmax) hmax = v; }
 console.log(`altura min ${hmin.toFixed(1)} max ${hmax.toFixed(1)} (celda ${CELL.toFixed(2)} m)`);
 
-function crcTable() { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; }
-const CRC = crcTable();
-function crc32(buf) { let c = 0xffffffff; for (let i = 0; i < buf.length; i++) c = CRC[(c ^ buf[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
-function chunk(type, data) {
-  const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
-  const td = Buffer.concat([Buffer.from(type), data]);
-  const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(td));
-  return Buffer.concat([len, td, crc]);
-}
-/** PNG mínimo: gris de 8 o 16 bits, o RGB de 8 bits. */
-function png(w, h, bitDepth, colorType, raw) {
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = bitDepth; ihdr[9] = colorType;
-  const stride = raw.length / h;
-  const rows = Buffer.alloc((stride + 1) * h);
-  for (let y = 0; y < h; y++) raw.copy(rows, y * (stride + 1) + 1, y * stride, (y + 1) * stride);
-  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(rows, { level: 6 })), chunk('IEND', Buffer.alloc(0))]);
-}
-
 mkdirSync(resolve(ROOT, 'assets-src/terrain'), { recursive: true });
 mkdirSync(resolve(ROOT, 'public/assets/terrain'), { recursive: true });
 
@@ -389,6 +615,7 @@ mkdirSync(resolve(ROOT, 'public/assets/terrain'), { recursive: true });
   writeFileSync(resolve(ROOT, `assets-src/terrain/hero_${HN}.png`), png(HN, HN, 16, 0, raw));
   writeFileSync(resolve(ROOT, 'assets-src/terrain/hero.f32'), Buffer.from(HH.buffer));
   writeFileSync(resolve(ROOT, 'assets-src/terrain/full.f32'), Buffer.from(H.buffer));
+  for (const [name, buf] of [['hero_snow', HERO_SNOW], ['hero_flow', HERO_FLOW], ['full_snow', FULL_SNOW], ['full_flow', FULL_FLOW]]) writeFileSync(resolve(ROOT, `assets-src/terrain/${name}.u8`), buf);
   const M = 1024, f = HN / M, out = new Uint16Array(M * M);
   for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
     let sum = 0, c = 0;

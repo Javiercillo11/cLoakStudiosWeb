@@ -23,5 +23,7 @@ export const params = {
   cam: q.get('cam')?.split(',').map(Number) ?? null,
   /** ?manual no arranca el bucle: los frames se avanzan con __espiral.step(n) (verificación con la ventana oculta). */
   manual: q.has('manual'),
+  /** ?noclouds apaga las tres capas de nubes para revisar la montaña sola. */
+  noclouds: q.has('noclouds'),
   debug: location.hash.includes('debug'),
 };

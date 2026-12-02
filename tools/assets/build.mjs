@@ -31,11 +31,13 @@ if (!only || only === 'mallas') {
 if (!only || only === 'mapas') {
   const ktx = findKtx();
   const env = { ...process.env, LD_LIBRARY_PATH: [ktx.lib, process.env.LD_LIBRARY_PATH].filter(Boolean).join(':') };
-  for (const f of readdirSync(resolve(ROOT, 'assets-src/terrain')).filter((n) => /_maps_\d+\.png$/.test(n))) {
+  for (const f of readdirSync(resolve(ROOT, 'assets-src/terrain')).filter((n) => /_(maps|masks)_\d+\.png$/.test(n))) {
     const src = resolve(ROOT, 'assets-src/terrain', f), out = resolve(ROOT, 'public/assets/terrain', f.replace('.png', '.ktx2'));
     // datos lineales (normal, oclusión, curvatura): UASTC de calidad alta y sin RDO. La optimización RDO ahorraba
     // un 20 % pero dejaba bloques de 4×4 visibles en las normales («montaña pixelada»).
-    execFileSync(ktx.bin, ['create', '--format', 'R8G8B8A8_UNORM', '--assign-tf', 'linear', '--encode', 'uastc', '--uastc-quality', '3', '--zstd', '18', '--generate-mipmap', src, out], { env, stdio: ['ignore', 'ignore', 'inherit'] });
+    // las máscaras (nieve, caudal) son suaves y no se derivan: BasisLZ, diez veces más ligero
+    const enc = /_masks_/.test(f) ? ['--encode', 'basis-lz', '--clevel', '4', '--qlevel', '220'] : ['--encode', 'uastc', '--uastc-quality', '3', '--zstd', '18'];
+    execFileSync(ktx.bin, ['create', '--format', 'R8G8B8A8_UNORM', '--assign-tf', 'linear', ...enc, '--generate-mipmap', src, out], { env, stdio: ['ignore', 'ignore', 'inherit'] });
     console.log(`${f}: ${mb(src)} → ${mb(out)}`);
   }
 }

@@ -24,7 +24,7 @@ export interface MountainNodes {
  * - Roca: gris hielo con estratos, fracturas y rugosidad irregular.
  * Mapas horneados (RG normal de mundo, B oclusión, A curvatura) en dos escalas: zona central y entorno.
  */
-export function createMountainMaterial(terrain: Terrain, noise: NoiseSet, heroMaps: THREE.Texture, fullMaps: THREE.Texture, forest?: { texture: THREE.Texture; span: number }) {
+export function createMountainMaterial(terrain: Terrain, noise: NoiseSet, heroMaps: THREE.Texture, fullMaps: THREE.Texture, heroMasks: THREE.Texture, fullMasks: THREE.Texture, forest?: { texture: THREE.Texture; span: number }) {
   const half = terrain.half, extent = terrain.meta.extent;
   const heroSpan = (terrain.meta as any).heroSpan ?? 10000, heroHalf = heroSpan / 2;
 
@@ -51,6 +51,11 @@ export function createMountainMaterial(terrain: Terrain, noise: NoiseSet, heroMa
   const nxz = maps.rg.mul(2.0).sub(1.0);
   const n0 = normalize(vec3(nxz.x, sqrt(max(float(1.0).sub(dot(nxz, nxz)), 0.02)), nxz.y)).toVar();
   const ao = maps.b;
+  // máscaras horneadas: R = espesor del manto de nieve simulado (0–3 m), G = caudal acumulado
+  const heroMaskNode = texture(heroMasks, wp.xz.add(heroHalf).div(heroSpan));
+  const fullMaskNode = texture(fullMasks, wp.xz.add(half).div(extent));
+  const masks = mix(fullMaskNode, heroMaskNode, sstep(0.0, 350.0, edge)).toVar();
+  const snowDepth = masks.r;
   const curv = maps.a; // > 0,5 convexo (aristas), < 0,5 cóncavo (grietas)
 
   // ── ruido de mundo (las mismas texturas 3D que las nubes) ───────────────────
@@ -70,19 +75,12 @@ export function createMountainMaterial(terrain: Terrain, noise: NoiseSet, heroMa
   // ── reparto de nieve, hielo y roca ─────────────────────────────────────────
   const slope = n0.y; // 1 = llano, 0 = pared
   const north = n0.z.negate().mul(0.5).add(0.5); // las caras norte guardan más nieve
-  const hold = slope
-    .add(float(0.5).sub(curv).mul(0.55)) // la nieve se acumula en lo cóncavo y se barre de las aristas
-    .add(nBig.sub(0.5).mul(0.22))
-    .add(nMid.sub(0.5).mul(0.1))
-    .add(north.sub(0.5).mul(0.07))
-    .add(sstep(2250.0, 2850.0, wp.y).mul(0.16)); // la cima guarda más nieve
-  // (los afloramientos se restan después, cuando ya existen los canales de aludes)
-  // nieve pegada en repisas dentro de la roca: vetas finas siguiendo los estratos
+  // La nieve está donde la simulación la dejó (nevada por altitud, viento en lo convexo, aludes hasta el ángulo de
+  // reposo). El ruido solo deshilacha el borde del manto: el reparto ya no es ruido.
   const ledgeT = wp.y.add(nMid.mul(60.0)).div(31.0);
-  // las repisas más finas que un píxel se funden en lugar de centellear
-  const ledge = sstep(0.62, 0.9, fract(ledgeT)).mul(sstep(0.38, 0.6, hold)).mul(0.75).mul(sstep(0.14, 0.03, fwidth(ledgeT)));
-  const outcrop = smooth3D(noise.shape, 128, wp.div(vec3(95.0, 260.0, 95.0)).add(0.23)).r;
-  const snow = max(sstep(0.5, 0.68, hold.sub(sstep(0.62, 0.8, outcrop).mul(sstep(0.9, 0.72, slope)).mul(0.22))), ledge).toVar();
+  // repisas con nieve pegada dentro de la roca; las más finas que un píxel se funden en lugar de centellear
+  const ledge = sstep(0.62, 0.9, fract(ledgeT)).mul(sstep(0.02, 0.1, snowDepth)).mul(0.75).mul(sstep(0.14, 0.03, fwidth(ledgeT)));
+  const snow = max(sstep(0.07, 0.24, snowDepth.add(nMid.sub(0.5).mul(0.1)).add(nFine.sub(0.5).mul(0.06)).add(sstep(0.3, 0.7, curv).mul(-0.03))), ledge).toVar();
   const rock = snow.oneMinus();
   // hielo: lenguas de glaciar y caras altas barridas por el viento
   const iceZone = sstep(1500.0, 2300.0, wp.y).mul(sstep(0.86, 0.62, slope)).mul(sstep(0.52, 0.66, nBig.mul(0.6).add(nMid.mul(0.4))));
@@ -181,9 +179,11 @@ export function createMountainMaterial(terrain: Terrain, noise: NoiseSet, heroMa
   if (dbg === 3) { mat.normalNode = null; mat.colorNode = vec3(0.8); mat.roughnessNode = float(0.9); mat.aoNode = null; mat.emissiveNode = null; }
 
   const nodes: MountainNodes = { snow, rock, ice, normalWorld: nW };
-  const setMaps = (hero?: THREE.Texture, full?: THREE.Texture) => {
+  const setMaps = (hero?: THREE.Texture, full?: THREE.Texture, heroMask?: THREE.Texture, fullMask?: THREE.Texture) => {
     if (hero) { heroNode.value.dispose(); heroNode.value = hero; }
     if (full) { fullNode.value.dispose(); fullNode.value = full; }
+    if (heroMask) { heroMaskNode.value.dispose(); heroMaskNode.value = heroMask; }
+    if (fullMask) { fullMaskNode.value.dispose(); fullMaskNode.value = fullMask; }
   };
   return { material: mat, nodes, setMaps };
 }

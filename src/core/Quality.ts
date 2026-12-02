@@ -26,14 +26,16 @@ export interface QualityProfile {
   lod: 0 | 1 | 2;
   heroMaps: 4096 | 2048 | 1024;
   fullMaps: 2048 | 1024;
+  /** máscaras de nieve y caudal de la zona central */
+  heroMasks: 2048 | 1024;
   bloom: boolean;
 }
 
 export const PROFILES: Record<Tier, QualityProfile> = {
-  high: { tier: 'high', dpr: 2, supersample: 1.3, cloudScale: 0.25, cloudSteps: [20, 56, 24], lightSteps: 4, cloudDetail: true, shadowSteps: 16, cloudShadowEvery: 2, trees: 140000, lod: 0, heroMaps: 4096, fullMaps: 2048, bloom: true },
-  medium: { tier: 'medium', dpr: 1.5, supersample: 1.25, cloudScale: 0.25, cloudSteps: [14, 40, 16], lightSteps: 3, cloudDetail: true, shadowSteps: 12, cloudShadowEvery: 3, trees: 70000, lod: 1, heroMaps: 2048, fullMaps: 1024, bloom: true },
+  high: { tier: 'high', dpr: 2, supersample: 1.3, cloudScale: 0.25, cloudSteps: [20, 56, 24], lightSteps: 4, cloudDetail: true, shadowSteps: 16, cloudShadowEvery: 2, trees: 140000, lod: 0, heroMaps: 4096, fullMaps: 2048, heroMasks: 2048, bloom: true },
+  medium: { tier: 'medium', dpr: 1.5, supersample: 1.25, cloudScale: 0.25, cloudSteps: [14, 40, 16], lightSteps: 3, cloudDetail: true, shadowSteps: 12, cloudShadowEvery: 3, trees: 70000, lod: 1, heroMaps: 2048, fullMaps: 1024, heroMasks: 1024, bloom: true },
   // móvil de gama media: nubes a 1/8 y con menos pasos, sin sombras de nube animadas, bosque reducido
-  low: { tier: 'low', dpr: 1, supersample: 1, cloudScale: 0.125, cloudSteps: [10, 28, 12], lightSteps: 2, cloudDetail: false, shadowSteps: 8, cloudShadowEvery: 0, trees: 24000, lod: 2, heroMaps: 2048, fullMaps: 1024, bloom: true },
+  low: { tier: 'low', dpr: 1, supersample: 1, cloudScale: 0.125, cloudSteps: [10, 28, 12], lightSteps: 2, cloudDetail: false, shadowSteps: 8, cloudShadowEvery: 0, trees: 24000, lod: 2, heroMaps: 2048, fullMaps: 1024, heroMasks: 1024, bloom: true },
 };
 
 /** Estimación inicial por dispositivo; la medición real del plano 1 la corrige después. */

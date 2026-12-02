@@ -62,7 +62,7 @@ function bake(name, Fraw, n, cell, out, sigma) {
   const raw = Buffer.alloc(out * out * 4);
   const at = (i, j) => F[clamp(j, 0, n - 1) * n + clamp(i, 0, n - 1)];
   // direcciones de horizonte
-  const DIRS = 12, STEPS = 14;
+  const DIRS = 12, STEPS = 18; // hasta ≈ 1,5 km: también cuenta la sombra de cielo de las caras vecinas
   const dirs = [];
   for (let d = 0; d < DIRS; d++) { const a = ((d + 0.5) / DIRS) * Math.PI * 2; dirs.push([Math.cos(a), Math.sin(a)]); }
   for (let y = 0; y < out; y++) for (let x = 0; x < out; x++) {
@@ -108,7 +108,23 @@ function bake(name, Fraw, n, cell, out, sigma) {
 const read = (file) => { const b = readFileSync(resolve(ROOT, 'assets-src/terrain', file)); return new Float32Array(b.buffer, b.byteOffset, b.byteLength / 4); };
 const HH = read('hero.f32'), H = read('full.f32');
 const HN = meta.heroSize, N = meta.fullSize;
-const HS = gaussian(HH, HN, 3.6), FS = gaussian(H, N, 1.1); // ≈ 9 m: borra los surcos de erosión que la nieve taparía
+// prefiltro corto (≈ 3,5 m): quita el escalón de rejilla sin borrar el relieve; la nieve simulada ya alisa lo que tapa
+const HS = gaussian(HH, HN, 1.4), FS = gaussian(H, N, 0.6);
 for (const d of [1, 2, 4, 8]) bake('hero', HS, HN, meta.heroSpan / HN, HN / d, 0);
 for (const d of [1, 2, 4]) bake('full', FS, N, meta.extent / N, N / d, 0);
+
+// Máscaras para el material: R = espesor de nieve (0–3 m), G = caudal acumulado (log), B y A libres.
+function masks(name, n, out) {
+  const rd = (f) => readFileSync(resolve(ROOT, 'assets-src/terrain', f));
+  const snow = rd(`${name}_snow.u8`), flow = rd(`${name}_flow.u8`), f = n / out, raw = Buffer.alloc(out * out * 4, 255);
+  for (let y = 0; y < out; y++) for (let x = 0; x < out; x++) {
+    let s = 0, fl = 0;
+    for (let b = 0; b < f; b++) for (let a = 0; a < f; a++) { const k = (y * f + b) * n + x * f + a; s += snow[k]; if (flow[k] > fl) fl = flow[k]; }
+    const k = (y * out + x) * 4;
+    raw[k] = Math.round(s / (f * f)); raw[k + 1] = fl;
+  }
+  writeFileSync(resolve(ROOT, `assets-src/terrain/${name}_masks_${out}.png`), pngRGBA(out, out, raw));
+}
+for (const d of [2, 4, 8]) masks('hero', HN, HN / d);
+for (const d of [2, 4]) masks('full', N, N / d);
 console.log('ok');

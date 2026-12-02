@@ -36,8 +36,8 @@ export function riverDistance(t: Terrain, x: number, z: number) {
 export function forestAt(t: Terrain, x: number, z: number) {
   const h = t.heightAt(x, z);
   const r = Math.hypot(x, z);
-  if (h > 1250 || r > 8200) return 0;
-  const band = smooth(30, 90, h) * (1 - smooth(900, 1250, h));
+  if (h > 950 || r > 8200) return 0;
+  const band = smooth(30, 90, h) * (1 - smooth(650, 950, h));
   const flat = 1 - smooth(0.45, 0.8, slopeAt(t, x, z));
   const patch = smooth(0.38, 0.62, vnoise(x / 520, z / 520) * 0.65 + vnoise(x / 140 + 7.3, z / 140 - 2.1) * 0.35);
   return band * flat * patch;
