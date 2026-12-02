@@ -55,7 +55,9 @@ async function boot() {
   const { renderer, backend } = await createRenderer(canvas, params.webgl);
   ui.backend = backend;
   initLoaders(renderer);
-  const quality = profileFor(backend);
+  const quality = { ...profileFor(backend) };
+  if (params.rock === 0) quality.rockDetail = false;
+  if (params.ss !== null) quality.supersample = params.ss;
 
   // ── Etapa A: lo mínimo para entrar. El primer plano es niebla: bastan la malla ligera y mapas de 512² ──
   // barra de progreso: cada recurso cargado y cada plano precompilado cuenta un paso
@@ -90,6 +92,14 @@ async function boot() {
   const around = new THREE.Mesh(geoAround, mat);
   mountain.frustumCulled = around.frustumCulled = false;
   scene.add(mountain, around);
+  // Pase previo de profundidad: el material de la montaña es caro y las aristas se tapan unas a otras. Primero se
+  // dibuja solo la profundidad (barato) y después el color únicamente en los píxeles que quedan a la vista.
+  const depthOnly = new THREE.MeshBasicNodeMaterial();
+  depthOnly.colorWrite = false;
+  const preMountain = new THREE.Mesh(geoLow, depthOnly), preAround = new THREE.Mesh(geoAround, depthOnly);
+  preMountain.frustumCulled = preAround.frustumCulled = false;
+  preMountain.renderOrder = preAround.renderOrder = -10;
+  if (params.prepass !== 0) { scene.add(preMountain, preAround); mat.depthFunc = THREE.EqualDepth; mat.depthWrite = false; }
 
   const stars = new Stars();
   const village = new Village(terrain, new THREE.MeshStandardNodeMaterial({ color: 0x9aa0a8, roughness: 0.9 }));
@@ -310,6 +320,7 @@ async function boot() {
       await nextFrame();
       mountain.geometry.dispose();
       mountain.geometry = geo;
+      preMountain.geometry = geo;
     }
     step();
     // las texturas se suben a la GPU de una en una, cada una en su frame
@@ -334,6 +345,7 @@ async function boot() {
     step();
     {
       const [col, nrm, nrmB] = await Promise.all([loadTile('textures/rock_a_col.ktx2', true), loadTile('textures/rock_a_nrm.ktx2', false), loadTile('textures/rock_b_nrm.ktx2', false)]);
+      if (params.aniso !== null) for (const t of [col, nrm, nrmB]) t.anisotropy = params.aniso;
       for (const t of [col, nrm, nrmB]) renderer.initTexture(t);
       await nextFrame();
       mountainMat.setTiles(col, nrm, nrmB);

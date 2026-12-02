@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, abs, cameraPosition, fwidth, clamp, cross, dFdx, dFdy, dot, float, floor, fract, length, max, min, mix, normalize, positionWorld,
-  mx_noise_float, pow, reflect, sign, sqrt, texture, texture3D, transformNormalToView, vec2, vec3,
+  mx_noise_float, pow, reflect, sign, sqrt, texture, texture3D, transformNormalToView, vec2, vec3, vec4,
 } from 'three/tsl';
 import { sstep } from '../core/tsl';
 import { env, skyColor } from './Atmosphere';
@@ -31,7 +31,9 @@ export function createMountainMaterial(terrain: Terrain, noise: NoiseSet, heroMa
   // Ruido 3D con interpolación suave. El filtrado lineal de la GPU da pendientes constantes dentro de cada
   // celda, y al derivarlo para iluminar la superficie salen facetas rectangulares. Curvando la fracción con
   // un smoothstep la pendiente es continua entre celdas.
+  const STUB = typeof location !== 'undefined' && new URLSearchParams(location.search).get('stub') === 'noise';
   const smooth3D = (tex: THREE.Data3DTexture, size: number, p: any) => {
+    if (STUB) return vec4(0.5);
     const q = vec3(p).mul(size).add(0.5);
     const i = floor(q), fr = fract(q);
     const sm = fr.mul(fr).mul(fr.mul(-2.0).add(3.0));
@@ -129,7 +131,7 @@ export function createMountainMaterial(terrain: Terrain, noise: NoiseSet, heroMa
   // fracturas verticales: ruido estirado en altura
   // Relieve por ruido Perlin calculado en el shader: continuo en valor y en pendiente, sin rejilla que se
   // delate al iluminarlo. (Las texturas 3D de ruido se quedan para máscaras y tonos, donde no se derivan.)
-  const pn = (p: any) => mx_noise_float(p).mul(0.5).add(0.5);
+  const pn = (p: any) => (STUB ? float(0.5) : mx_noise_float(p).mul(0.5).add(0.5));
   const frac1 = pn(vec3(wp.x.div(2.2), wp.y.div(15.0), wp.z.div(2.2)));
   const fractures = sstep(0.35, 0.6, frac1).mul(lod(3.0));
   const sastrugi = mix(float(0.5), pn(vec3(wp.x.div(14.0), wp.y.div(30.0), wp.z.div(7.0))), lod(6.0)); // estrías de viento

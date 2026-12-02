@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { daylight, geoToWorld, keyed, smoothstep, sunAzimuth, sunElevation, wrap01 } from './journey';
 import { SUN_E0, SUN_EL_MAX, SUN_EL_MIN, sunTransmittance } from './SkyModel';
+import { params } from '../core/params';
 
 const xz: [number, number] = [0, 0];
 
@@ -75,6 +76,13 @@ export class DayCycle {
     // rebote: la nieve de alrededor devuelve hacia arriba parte del sol y del cielo que recibe
     const sinEl = Math.max(0, this.sunDir.y), s = this.skyIrradiance, kI = this.keyIntensity * sinEl * 0.5;
     this.groundBounce.setRGB(0.42 * (this.keyColor.r * kI + s.r), 0.42 * (this.keyColor.g * kI + s.g), 0.42 * (this.keyColor.b * kI + s.b));
+    if (params.arctic) {
+      // Arctic White: sol neutro, ambiente blanco y rebote gris perla, como antes del rediseño
+      this.keyColor.setRGB(1, 1, 1);
+      this.keyIntensity = sunUp * (0.55 + 0.45 * smoothstep(0, 22, elDeg)) * 3.7;
+      this.skyIrradiance.setRGB(0.82, 0.82, 0.82);
+      this.groundBounce.setRGB(0.4, 0.44, 0.5);
+    }
     this.ambientIntensity = 1;
     this.ambientColor.copy(this.skyIrradiance);
     this.zenith = 1; this.horizon = 1;

@@ -23,7 +23,17 @@ export const params = {
   cam: q.get('cam')?.split(',').map(Number) ?? null,
   /** ?manual no arranca el bucle: los frames se avanzan con __espiral.step(n) (verificación con la ventana oculta). */
   manual: q.has('manual'),
+  /** ?rock=0 fuerza la roca a una sola escala; ?aniso=n fija la anisotropía de sus texturas; ?ss=n fija el supersampling (perfilado). */
+  rock: num('rock'),
+  aniso: num('aniso'),
+  ss: num('ss'),
+  /** ?stub=noise sustituye el ruido procedural del material por constantes (perfilado). */
+  stub: q.get('stub'),
+  /** ?prepass=0 desactiva el pase previo de profundidad de la montaña. */
+  prepass: num('prepass'),
   /** ?noclouds apaga las tres capas de nubes para revisar la montaña sola. */
   noclouds: q.has('noclouds'),
+  /** ?look=arctic: cielo blanco, luz neutra e imagen monocroma (dirección Arctic White) sobre la escena actual. */
+  arctic: q.get('look') === 'arctic',
   debug: location.hash.includes('debug'),
 };

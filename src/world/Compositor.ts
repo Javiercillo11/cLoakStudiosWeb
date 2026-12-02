@@ -9,6 +9,7 @@ import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { env, hazeColor, skyColor } from './Atmosphere';
 import { OBSERVER, RAYLEIGH } from './SkyModel';
+import { params } from '../core/params';
 import type { Clouds } from './Clouds';
 
 type N = any;
@@ -61,6 +62,7 @@ export class Compositor {
     this.sceneTarget.texture.minFilter = this.sceneTarget.texture.magFilter = THREE.LinearFilter;
 
     const u = this.u;
+    if (params.arctic) { u.saturation.value = 0; u.rayleigh.value = 0; u.split.value = 0; u.contrast.value = 1.12; }
     const sceneNode = texture(this.sceneTarget.texture);
     const depthNode = texture(this.sceneTarget.depthTexture);
     this.cloudNode = texture(clouds.texture);

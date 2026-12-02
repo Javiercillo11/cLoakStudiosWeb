@@ -5,6 +5,7 @@ import { sstep } from '../core/tsl';
 import type { DayCycle } from './DayCycle';
 import { fogOverride, keyed, wrap01 } from './journey';
 import { SKY_D, SKY_H, SKY_W, buildSky } from './SkyModel';
+import { params } from '../core/params';
 
 type N = any; // nodos TSL (los tipos de @types/three no cubren bien las cadenas de Fn)
 
@@ -78,6 +79,11 @@ export function updateEnv(day: DayCycle, p: number, time: number) {
 
 /** Cielo sin sol: consulta de la tabla (acimut respecto al sol, elevación con más detalle en el horizonte). */
 export const skyDome: (rd: N) => N = Fn(([rd]: [N]) => {
+  if (params.arctic) {
+    // cielo blanco: cenit blanco y horizonte gris perla, sin componente azul
+    const lum = mix(float(0.855), float(1.04), pow(max(rd.y, 0.0), 0.6));
+    return vec3(mix(lum, float(0.855 * 0.86), sstep(0.0, -0.35, rd.y)));
+  }
   const el = asin(clamp(rd.y, -1.0, 1.0));
   const v = sign(el).mul(sqrt(abs(el).div(Math.PI / 2))).mul(0.5).add(0.5);
   const a = normalize(rd.xz.add(vec2(1e-5, 0.0))), b = normalize(env.sunDir.xz.add(vec2(1e-5, 0.0)));
