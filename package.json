@@ -29,6 +29,7 @@
     "@sveltejs/vite-plugin-svelte": "7.3.2",
     "@types/node": "26.6.11",
     "@types/three": "0.187.0",
+    "geotiff": "3.0.5",
     "msdf-bmfont-xml": "2.8.0",
     "pngjs": "7.0.0",
     "stats-gl": "3.6.0",

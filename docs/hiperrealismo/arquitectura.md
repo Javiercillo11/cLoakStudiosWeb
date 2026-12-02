@@ -80,3 +80,7 @@ Las capturas de pantalla pueden mostrar un fotograma anterior si la ventana del 
 - De cerca, las paredes muy verticales conservan el estirado propio de un mapa de alturas.
 - A mediodía (p ≈ 0,44) la gran pared queda en la sombra de la arista vecina: es la sombra correcta para esa posición del sol.
 - Tras un salto brusco de `p` las nubes tardan unos fotogramas en converger; en uso real el progreso es continuo.
+
+## Rama `cervino`: cima real
+
+La pirámide de la cima es el Cervino real (swissALTI3D de swisstopo, celdas de 2 m), no la forma generada. `tools/terrain/cervino.mjs` descarga las losas y deja un recorte centrado en la cima; `generate.mjs` lo gira 2,4 rad (la arista Hörnli cae sobre la del hombro), lo baja 1.577 m (su cima es la nuestra) y le da todo el peso hasta 950 m de la cima, apagándolo a los 1.550 m. Para que no haya escalón en la unión, de cada punto real cuelga un talud y el terreno generado nunca queda por debajo; las aristas generadas están orientadas como las reales. La erosión simulada no toca la parte real: se vuelve a imponer al final. Por debajo, laderas, bosque, río y pueblo siguen siendo generados. La atribución a swisstopo va en el pie de la interfaz y en el README.

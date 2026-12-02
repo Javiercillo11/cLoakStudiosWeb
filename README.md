@@ -79,10 +79,11 @@ tools/
 
 ## Recursos
 
-Todo lo que se sirve es propio, salvo las texturas de roca (Poly Haven, CC0). Para regenerarlo:
+Todo lo que se sirve es propio, salvo las texturas de roca (Poly Haven, CC0) y el relieve de la cima (rama `cervino`: el Cervino real de swisstopo, fundido con las laderas generadas). Para regenerarlo:
 
 ```bash
 npm run noise     # public/assets/noise/
+node tools/terrain/cervino.mjs   # relieve real de la cima (descarga las losas de swisstopo si faltan)
 npm run terrain   # mapa de alturas, mapas horneados y mallas en assets-src/
 npm run assets    # meshopt + KTX2 a public/assets/ (necesita el binario `ktx` de KTX-Software ≥ 4.4)
 node tools/assets/textures.mjs   # texturas de roca (las descarga de Poly Haven si faltan; necesita ffmpeg)
@@ -116,6 +117,7 @@ Resultados de referencia (Edge, Intel Arc 130V, 1280×720): 12–16 ms por frame
 ## Créditos
 
 - Audio «Soft Wind Ambience», de cribbler, y «Soft Wind», de florianreichelt (Freesound, ambos CC0), recortados y convertidos en bucle.
+- Relieve de la cima: Cervino real, modelo swissALTI3D (2 m) de la Oficina Federal de Topografía swisstopo, datos abiertos de uso libre citando la fuente. Se descarga con `node tools/terrain/cervino.mjs`.
 - Texturas de roca «Marble Cliff 05» y «Aerial Rocks 02», de Poly Haven (CC0).
 - three.js (MIT), Lenis (MIT), Svelte (MIT), Tweakpane y stats-gl (solo en depuración).
 - Técnicas de nubes inspiradas en Nubis (Guerrilla Games) y en Eanpa Sky de SkyeShark (MIT), sin código copiado.

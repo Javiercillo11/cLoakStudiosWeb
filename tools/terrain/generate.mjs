@@ -8,7 +8,7 @@
 //   assets-src/terrain/preview.png         sombreado de relieve para revisión
 //   public/assets/terrain/height512.bin    Uint16 LE 512² (niebla, sombras, sondas y colisión en la web)
 //   public/assets/terrain/terrain.json     extensión, alturas, cauce del río y posición del pueblo
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { writeFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -90,13 +90,13 @@ const RIDGES = [
   // arista del hombro (antecima a 1.280 m, mirador de la cresta)
   { n: [[1.95, 0, 2900], [2.02, 480, 2520], [1.9, 1050, 2010], [1.98, 1650, 1520], [1.93, 2100, 1190], [1.95, 2550, 1270], [2.03, 3150, 880], [1.9, 3900, 470], [1.98, 4700, 170], [1.95, 5500, 20]], ccw: FACE, cw: SNOW, rough: 70 },
   // arista larga con una segunda cumbre
-  { n: [[0.42, 0, 2900], [0.5, 520, 2480], [0.36, 1150, 2120], [0.45, 1700, 2230], [0.4, 2250, 1700], [0.52, 3000, 1120], [0.38, 3900, 560], [0.45, 4800, 170], [0.42, 5500, 20]], ccw: FACE, cw: FACE, rough: 90 },
+  { n: [[0.07, 0, 2900], [0.15, 520, 2480], [0.01, 1150, 2120], [0.1, 1700, 2230], [0.05, 2250, 1700], [0.17, 3000, 1120], [0.03, 3900, 560], [0.1, 4800, 170], [0.07, 5500, 20]], ccw: FACE, cw: FACE, rough: 90 },
   // arista corta y empinada; a su izquierda, la gran pared
-  { n: [[3.55, 0, 2900], [3.48, 420, 2380], [3.62, 1000, 1760], [3.5, 1700, 1240], [3.6, 2500, 800], [3.5, 3400, 380], [3.58, 4300, 110], [3.55, 5000, 10]], ccw: WALL, cw: FACE, rough: 80 },
+  { n: [[3.05, 0, 2900], [2.98, 420, 2380], [3.12, 1000, 1760], [3.0, 1700, 1680], [3.1, 2500, 1150], [3.0, 3400, 480], [3.08, 4300, 110], [3.05, 5000, 10]], ccw: WALL, cw: FACE, rough: 80 },
   // arista cimera casi horizontal (antecima) y después caída fuerte
-  { n: [[4.85, 0, 2900], [4.9, 380, 2790], [4.8, 760, 2560], [4.92, 1250, 2050], [4.8, 1900, 1560], [4.9, 2700, 1010], [4.82, 3600, 480], [4.88, 4500, 140], [4.85, 5300, 10]], ccw: SNOW, cw: WALL, rough: 60 },
+  { n: [[5.1, 0, 2900], [5.15, 380, 2790], [5.05, 760, 2560], [5.17, 1250, 2080], [5.05, 1900, 1880], [5.15, 2700, 1320], [5.07, 3600, 600], [5.13, 4500, 140], [5.1, 5300, 10]], ccw: SNOW, cw: WALL, rough: 60 },
   // espolones que parten las caras anchas
-  { n: [[2.6, 700, 1880], [2.75, 1300, 1500], [2.7, 2000, 1050], [2.82, 2900, 560], [2.75, 3800, 180], [2.75, 4600, 10]], ccw: SPUR, cw: SPUR, rough: 60 },
+  { n: [[2.4, 700, 1880], [2.55, 1300, 1500], [2.5, 2000, 1050], [2.62, 2900, 560], [2.55, 3800, 180], [2.55, 4600, 10]], ccw: SPUR, cw: SPUR, rough: 60 },
   { n: [[5.6, 900, 1950], [5.75, 1500, 1500], [5.7, 2300, 980], [5.8, 3200, 470], [5.75, 4200, 110], [5.75, 4900, 10]], ccw: SPUR, cw: SPUR, rough: 60 },
   { n: [[1.1, 800, 1800], [1.22, 1500, 1350], [1.15, 2400, 820], [1.25, 3300, 380], [1.2, 4200, 90], [1.2, 4900, 10]], ccw: SPUR, cw: SPUR, rough: 60 },
   { n: [[4.2, 1900, 820], [4.25, 2700, 520], [4.15, 3600, 220], [4.2, 4500, 20]], ccw: SPUR, cw: SPUR, rough: 40 },
@@ -132,8 +132,43 @@ const SKELETON = RIDGES.map((rd, id) => {
 });
 const angDiff = (a, b) => { let d = a - b; d -= Math.PI * 2 * Math.round(d / (Math.PI * 2)); return d; };
 // inclinación del cuerpo por caras [ángulo, ancho, factor]: la gran pared es más vertical, la cara del glaciar más tendida
-const BODY = [[4.2, 0.5, 0.38], [5.3, 0.4, -0.14], [2.75, 0.5, 0.12], [1.2, 0.5, -0.06], [6.1, 0.3, 0.2]];
+const BODY = [[4.1, 0.5, 0.1], [5.7, 0.4, -0.14], [2.5, 0.4, 0.12], [1.0, 0.5, -0.06], [6.1, 0.3, 0.2]];
 const smax = (a, b, k) => Math.max(a, b) + Math.max(0, k - Math.abs(a - b)) ** 2 / (4 * k);
+
+// ── relieve real: el Cervino (swissALTI3D de swisstopo, 2 m) manda en el núcleo de la cima ───────────────
+// Se gira para que la arista Hörnli caiga sobre la del hombro y se baja para que su cima sea la nuestra. El peso
+// vale 1 cerca de la cima y se apaga con la distancia y al acercarse a la zona sin datos (vertiente italiana).
+// Las aristas generadas (RIDGES) están orientadas como las reales para que continúen las del Cervino.
+const REAL = (() => {
+  const meta = JSON.parse(readFileSync(resolve(ROOT, 'assets-src/terrain/cervino.json'), 'utf8'));
+  const b = readFileSync(resolve(ROOT, 'assets-src/terrain/cervino.f32')), S = meta.side;
+  const F = new Float32Array(b.buffer, b.byteOffset, S * S);
+  // distancia (m) a la celda sin dato más cercana o al borde del recorte: transformada de chaflán 3-4
+  const D = new Float32Array(S * S);
+  for (let k = 0; k < S * S; k++) D[k] = F[k] !== F[k] ? 0 : 1e9;
+  for (let i = 0; i < S; i++) { D[i] = 0; D[(S - 1) * S + i] = 0; D[i * S] = 0; D[i * S + S - 1] = 0; }
+  for (let j = 1; j < S - 1; j++) for (let i = 1; i < S - 1; i++) { const k = j * S + i; D[k] = Math.min(D[k], D[k - 1] + 3, D[k - S] + 3, D[k - S - 1] + 4, D[k - S + 1] + 4); }
+  for (let j = S - 2; j > 0; j--) for (let i = S - 2; i > 0; i--) { const k = j * S + i; D[k] = Math.min(D[k], D[k + 1] + 3, D[k + S] + 3, D[k + S + 1] + 4, D[k + S - 1] + 4); }
+  for (let k = 0; k < S * S; k++) D[k] *= meta.cell / 3;
+  return { F, D, S, cell: meta.cell, off: meta.summit - PEAK, cos: Math.cos(2.4), sin: Math.sin(2.4), r0: 950, r1: 1550 };
+})();
+let realH = 0, realW = 0, realV = false;
+/** Deja en realH/realW la altura real (ya en nuestras cotas) y su peso en el punto (x, z); realV dice si hay dato. */
+function realAt(x, z) {
+  realW = 0; realV = false;
+  const px = x - SUMMIT[0], pz = z - SUMMIT[1], r = Math.hypot(px, pz);
+  if (r >= REAL.r1) return;
+  const { F, D, S } = REAL;
+  const fi = S / 2 + (px * REAL.cos + pz * REAL.sin) / REAL.cell, fj = S / 2 + (-px * REAL.sin + pz * REAL.cos) / REAL.cell;
+  const i = Math.floor(fi), j = Math.floor(fj);
+  if (i < 1 || j < 1 || i >= S - 2 || j >= S - 2) return;
+  const tx = fi - i, tz = fj - j, k = j * S + i;
+  const d = (D[k] * (1 - tx) + D[k + 1] * tx) * (1 - tz) + (D[k + S] * (1 - tx) + D[k + S + 1] * tx) * tz;
+  if (d < 8) return;
+  realV = true;
+  realW = (1 - smooth(REAL.r0, REAL.r1, r)) * smooth(60, 520, d);
+  realH = (F[k] * (1 - tx) + F[k + 1] * tx) * (1 - tz) + (F[k + S] * (1 - tx) + F[k + S + 1] * tx) * tz - REAL.off;
+}
 
 /** Envolvente de las laderas que cuelgan de las aristas. */
 function tents(x, z) {
@@ -167,7 +202,7 @@ function baseHeight(x, z) {
     let m = 1;
     for (const [a, w, k] of BODY) { const d = angDiff(th, a); m += k * Math.exp(-(d * d) / (w * w)); }
     // perfil cóncavo: torre casi vertical arriba que se tiende hacia los circos
-    h = smax(h, 2900 - 70 * (1 - Math.exp(-br / 200)) - 1.4 * m * br + 0.00012 * Math.min(br, 3000) ** 2 + 0.00072 * Math.max(0, br - 3000), 50);
+    h = smax(h, 2900 - 70 * (1 - Math.exp(-br / 200)) - 1.25 * m * br + 0.00012 * Math.min(br, 3000) ** 2 + 0.00072 * Math.max(0, br - 3000), 50);
   }
   // zócalo: el macizo sobre el que se levanta el horn, de contorno irregular
   const Rd = 4700 * (1 + 0.14 * fbm(wx / 4200 + 3.1, wz / 4200 - 8.4, 3, SEED + 5));
@@ -210,7 +245,34 @@ for (let j = 0; j < N; j++) {
   const z = (j + 0.5) * CELL - HALF;
   for (let i = 0; i < N; i++) H[j * N + i] = baseHeight((i + 0.5) * CELL - HALF, z);
 }
-console.timeEnd('base');
+// El relieve real entra aquí. Para que no quede un escalón donde deja de mandar, el terreno generado sube a
+// recibirlo: de cada punto real cuelga un talud (cono de pendiente variable) y el generado nunca queda por debajo.
+// Así las aristas del Cervino siguen bajando como espolones y sus circos se abren en laderas, sin anillo de corte.
+const TOUCHED = new Uint8Array(N * N); // celdas donde la forma ya no es la analítica
+{
+  const C = new Float32Array(N * N).fill(-1e9), SL = new Float32Array(N * N);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const x = (i + 0.5) * CELL - HALF, z = (j + 0.5) * CELL - HALF, k = j * N + i;
+    if (Math.hypot(x, z) > 7000) continue;
+    realAt(x, z);
+    if (realV) C[k] = realH;
+    SL[k] = (1.05 + 0.35 * fbm(x / 1100 + 4.2, z / 1100 - 7.7, 3, SEED + 95)) * CELL;
+  }
+  const D = Math.SQRT2;
+  for (let pass = 0; pass < 2; pass++) {
+    for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) { const k = j * N + i, s = SL[k]; if (s) C[k] = Math.max(C[k], C[k - 1] - s, C[k - N] - s, C[k - N - 1] - s * D, C[k - N + 1] - s * D); }
+    for (let j = N - 2; j > 0; j--) for (let i = N - 2; i > 0; i--) { const k = j * N + i, s = SL[k]; if (s) C[k] = Math.max(C[k], C[k + 1] - s, C[k + N] - s, C[k + N + 1] - s * D, C[k + N - 1] - s * D); }
+  }
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const k = j * N + i;
+    if (!SL[k]) continue;
+    let g = H[k];
+    if (C[k] > g - 60) { g = smax(g, C[k], 60); TOUCHED[k] = 1; }
+    realAt((i + 0.5) * CELL - HALF, (j + 0.5) * CELL - HALF);
+    if (realW > 0) { g = lerp(g, realH, realW); TOUCHED[k] = 1; }
+    H[k] = g;
+  }
+}
 function hillshade(F, n, cell, file) {
   const M = 1024, f = n / M, raw = Buffer.alloc(M * M), L = [-0.55, 0.62, -0.56];
   for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
@@ -472,7 +534,8 @@ console.time('hero');
     for (let r = 0; r < 4; r++) { const k = (iy - 1 + r) * N + ix; row[r] = cr(H0[k - 1], H0[k], H0[k + 1], H0[k + 2], tx); }
     const x = (i + 0.5) * HCELL - HSPAN / 2, z = (j + 0.5) * HCELL - HSPAN / 2;
     const edge = smooth(0, 500, HSPAN / 2 - Math.max(Math.abs(x), Math.abs(z)));
-    const resid = edge > 0 && up > 120 ? clamp(baseHeight(x, z) - cr(row[0], row[1], row[2], row[3], ty), -40, 40) * edge : 0;
+    const kc = iy * N + ix, touched = TOUCHED[kc] | TOUCHED[kc + 1] | TOUCHED[kc + N] | TOUCHED[kc + N + 1];
+    const resid = edge > 0 && up > 120 && !touched ? clamp(baseHeight(x, z) - cr(row[0], row[1], row[2], row[3], ty), -40, 40) * edge : 0;
     HH[j * HN + i] = up + resid;
   }
   {
@@ -507,6 +570,11 @@ console.time('hero');
       const k = j * HN + i, avg = (t[k - 1] + t[k + 1] + t[k - HN] + t[k + HN]) / 4;
       HH[k] = avg - t[k] > 0.6 ? avg : lerp(t[k], avg, 0.25);
     }
+  }
+  // el relieve real no se erosiona ni se retoca: vuelve tal cual donde manda
+  for (let j = 0; j < HN; j++) for (let i = 0; i < HN; i++) {
+    realAt((i + 0.5) * HCELL - HSPAN / 2, (j + 0.5) * HCELL - HSPAN / 2);
+    if (realW > 0) HH[j * HN + i] = lerp(HH[j * HN + i], realH, realW);
   }
 }
 console.timeEnd('hero');

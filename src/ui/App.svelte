@@ -36,6 +36,7 @@
       <p class="altimeter" aria-hidden="true">{ui.altitude}</p>
     {/if}
     <Contact />
+    <p class="credit">Relieve de la cima: swissALTI3D © swisstopo</p>
     <button class="toggle sound" type="button" aria-pressed={!ui.muted} onclick={toggleSound}>
       <span class="dot" class:off={ui.muted}></span>Sonido
     </button>
@@ -67,6 +68,9 @@
   }
   .altimeter { position: absolute; left: 32px; bottom: 30px; margin: 0; padding: 12px 0; color: var(--dim); font-size: 12px; letter-spacing: 0.08em; }
   @media (max-width: 640px) { .altimeter { left: 20px; bottom: 18px; } }
+  /* atribución obligatoria de los datos abiertos de swisstopo */
+  .credit { position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%); margin: 0; padding: 12px 0; color: var(--dim); font-size: 9px; letter-spacing: 0.1em; white-space: nowrap; opacity: 0.8; }
+  @media (max-width: 640px) { .credit { bottom: 58px; } }
   .toggle.sound { right: 124px; }
   .toggle:hover, .toggle:focus-visible { color: inherit; }
   .toggle:focus-visible { outline: 1px solid currentColor; outline-offset: 4px; }
