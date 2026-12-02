@@ -37,7 +37,8 @@ export const params = {
   prepass: num('prepass'),
   /** ?noclouds apaga las tres capas de nubes para revisar la montaña sola. */
   noclouds: q.has('noclouds'),
-  /** ?look=arctic: cielo blanco, luz neutra e imagen monocroma (dirección Arctic White) sobre la escena actual. */
-  arctic: q.get('look') === 'arctic',
+  /** Cielo blanco, luz neutra e imagen monocroma (dirección Arctic White): es el aspecto por defecto.
+   *  ?look=natural vuelve al cielo físico azul y al etalonaje naturalista. */
+  arctic: q.get('look') !== 'natural',
   debug: location.hash.includes('debug'),
 };

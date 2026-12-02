@@ -2,7 +2,7 @@
 
 Web inmersiva de cLoak Studios: un descenso en espiral alrededor de una sola montaña, de la cumbre al valle, siempre de día. Al llegar abajo la pantalla se cubre de nubes blancas, aparece el logo del estudio en el centro y, al seguir bajando, se desvanece y la cámara sale de nuevo sobre la cumbre, sin corte visible. El scroll es infinito y controla el descenso en ambos sentidos.
 
-Dirección visual **naturalista desaturada** (rama `hiperrealismo`): roca con color real, cielo físico, sombras azuladas y luz cálida cuando el sol está bajo, con la saturación contenida. La portada y la niebla del bucle siguen siendo blancas. El detalle de cada sistema está en [`docs/hiperrealismo/arquitectura.md`](docs/hiperrealismo/arquitectura.md).
+Dirección visual **Arctic White** (rama `hiperrealismo`): cielo blanco, luz neutra e imagen monocroma sobre la montaña, las nubes y las sombras del rediseño hiperrealista. `?look=natural` muestra la variante naturalista desaturada (cielo físico azul, roca con color, luz cálida con el sol bajo). La portada y la niebla del bucle son blancas en ambas. El detalle de cada sistema está en [`docs/hiperrealismo/arquitectura.md`](docs/hiperrealismo/arquitectura.md).
 
 ## Uso
 

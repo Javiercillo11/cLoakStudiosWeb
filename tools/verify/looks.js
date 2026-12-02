@@ -1,8 +1,8 @@
-// Comparativa de dirección visual: cuatro planos con el cielo actual y los mismos con ?look=arctic (cielo blanco).
-// Capturas en shots/look_<actual|arctic>_N.jpg
+// Comparativa de dirección visual: cuatro planos con el cielo blanco por defecto (Arctic White) y los mismos con ?look=natural (cielo físico).
+// Capturas en shots/look_<arctic|natural>_N.jpg
 async (page) => {
   await page.setViewportSize({ width: 1600, height: 900 });
-  for (const [name, q] of [['actual', ''], ['arctic', '&look=arctic']]) {
+  for (const [name, q] of [['arctic', ''], ['natural', '&look=natural']]) {
     await page.goto('http://localhost:5190/?manual&t=5&nohud' + q);
     await page.waitForFunction(() => window.__espiral && window.__espiral.step && window.__espiral.stage === 'b', null, { timeout: 180000 });
     await page.evaluate(() => { window.__espiral.ui.data = false; });

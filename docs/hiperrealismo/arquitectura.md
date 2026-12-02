@@ -51,9 +51,9 @@ Scripts para el MCP de Playwright (`browser_run_code_unsafe { filename }`), todo
 | `tools/verify/profiles.js` | Perfiles alto, medio, bajo y WebGL 2: errores y fugas tras tres vueltas |
 | `tools/verify/quick.js` | Cinco planos con la interfaz visible |
 | `tools/verify/cloudtime.js` | Tramo del recorrido que la cámara pasa dentro de la nube |
-| `tools/verify/looks.js` | Cuatro planos con el cielo actual y con `?look=arctic` |
+| `tools/verify/looks.js` | Cuatro planos con el cielo blanco por defecto y con `?look=natural` |
 
-Parámetros de depuración nuevos: `?noclouds` (sin nubes), `?noshadow` (sin sombra del relieve), `?look=arctic` (cielo blanco e imagen monocroma), `?pixels=n` (tope de píxeles en millones), `?bake=2048|4096`, `?ss=n` (supersampling), `?rock=0` (roca a una escala) y `?prepass=0`. `node tools/terrain/view.mjs <archivo.f32> <lado> <salida.png>` dibuja vistas oblicuas de un mapa de alturas sin pasar por el navegador.
+Parámetros de depuración nuevos: `?noclouds` (sin nubes), `?noshadow` (sin sombra del relieve), `?look=natural` (cielo físico azul y etalonaje naturalista; por defecto el cielo es blanco y la imagen monocroma, Arctic White), `?pixels=n` (tope de píxeles en millones), `?bake=2048|4096`, `?ss=n` (supersampling), `?rock=0` (roca a una escala) y `?prepass=0`. `node tools/terrain/view.mjs <archivo.f32> <lado> <salida.png>` dibuja vistas oblicuas de un mapa de alturas sin pasar por el navegador.
 
 **Medir sin capturas.** Una captura de pantalla atasca la GPU durante un rato y los tiempos por frame que se midan después salen inflados varias veces. Además, el portátil de referencia baja de rendimiento tras un rato de carga (el mismo fotograma con material plano pasó de 4 ms a 13 ms a lo largo de una sesión): solo son comparables las medidas tomadas seguidas, alternando variantes.
 
