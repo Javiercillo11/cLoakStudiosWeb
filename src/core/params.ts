@@ -27,6 +27,10 @@ export const params = {
   rock: num('rock'),
   aniso: num('aniso'),
   ss: num('ss'),
+  /** ?pixels=8.3 fija el tope de píxeles renderizados en millones (8,3 = 4K nativo; solo para GPU potentes). */
+  pixels: num('pixels'),
+  /** ?bake=2048|4096 fija el lado de las texturas horneadas del material. */
+  bake: num('bake'),
   /** ?stub=noise sustituye el ruido procedural del material por constantes (perfilado). */
   stub: q.get('stub'),
   /** ?prepass=0 desactiva el pase previo de profundidad de la montaña. */

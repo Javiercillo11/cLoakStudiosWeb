@@ -58,6 +58,8 @@ async function boot() {
   const quality = { ...profileFor(backend) };
   if (params.rock === 0) quality.rockDetail = false;
   if (params.ss !== null) quality.supersample = params.ss;
+  if (params.bake === 2048 || params.bake === 4096) quality.bakeSize = params.bake;
+  if (params.pixels !== null) { quality.maxPixels = params.pixels; quality.dpr = 4; }
 
   // ── Etapa A: lo mínimo para entrar. El primer plano es niebla: bastan la malla ligera y mapas de 512² ──
   // barra de progreso: cada recurso cargado y cada plano precompilado cuenta un paso
@@ -86,7 +88,8 @@ async function boot() {
   scene.background = new THREE.Color(0x000000);
   const camera = new THREE.PerspectiveCamera(48, 1, 2, 90000);
 
-  const mountainMat = createMountainMaterial(terrain, noise, heroMaps, fullMaps, heroMasks, fullMasks, { texture: forestMask(terrain), span: FOREST_SPAN }, quality.rockDetail);
+  const mountainMat = createMountainMaterial(terrain, noise, heroMaps, fullMaps, heroMasks, fullMasks, { texture: forestMask(terrain), span: FOREST_SPAN }, quality.rockDetail, quality.bakeSize);
+  mountainMat.bake(renderer);
   const mat = mountainMat.material;
   const mountain = new THREE.Mesh(geoLow, mat);
   const around = new THREE.Mesh(geoAround, mat);
@@ -137,8 +140,11 @@ async function boot() {
 
   const adaptive = new AdaptiveScale(quality.tier === 'low' ? 33.3 : 16.7);
   function resize() {
-    const dpr = Math.max(0.5, Math.min(devicePixelRatio * quality.supersample, quality.dpr) * adaptive.scale);
     const w = innerWidth, h = innerHeight;
+    // resolución de render: la de la pantalla (con supersampling si cabe), sin pasar del tope de píxeles del perfil
+    const wanted = Math.min(devicePixelRatio * quality.supersample, quality.dpr);
+    const capped = Math.min(wanted, Math.sqrt((quality.maxPixels * 1e6) / (w * h)));
+    const dpr = Math.max(0.5, capped * adaptive.scale);
     renderer.setPixelRatio(dpr);
     renderer.setSize(w, h, false);
     const pw = Math.round(w * dpr), ph = Math.round(h * dpr);
@@ -345,12 +351,16 @@ async function boot() {
     step();
     {
       const [col, nrm, nrmB] = await Promise.all([loadTile('textures/rock_a_col.ktx2', true), loadTile('textures/rock_a_nrm.ktx2', false), loadTile('textures/rock_b_nrm.ktx2', false)]);
-      if (params.aniso !== null) for (const t of [col, nrm, nrmB]) t.anisotropy = params.aniso;
+      for (const t of [col, nrm, nrmB]) t.anisotropy = params.aniso ?? 4;
       for (const t of [col, nrm, nrmB]) renderer.initTexture(t);
       await nextFrame();
       mountainMat.setTiles(col, nrm, nrmB);
       if (quality.tier !== 'low') await terrain.loadHero();
     }
+    // con los mapas definitivos y la altura fina ya cargados, se hornea el material a su resolución final
+    await nextFrame();
+    mountainMat.bake(renderer);
+    mountainMat.release();
     step();
     api.stage = 'b';
     document.documentElement.dataset.stage = 'b';

@@ -34,13 +34,17 @@ export interface QualityProfile {
   bloom: boolean;
   /** roca a dos escalas más una segunda textura de relieve (15 lecturas triplanares en vez de 6) */
   rockDetail: boolean;
+  /** lado de la textura de normales horneada del material en la zona central (el resto va a la mitad) */
+  bakeSize: 4096 | 2048;
+  /** Tope de píxeles renderizados (millones). Por encima, la imagen se escala: una pantalla 4K no obliga a pintar 8 M de píxeles. */
+  maxPixels: number;
 }
 
 export const PROFILES: Record<Tier, QualityProfile> = {
-  high: { tier: 'high', dpr: 2, supersample: 1.3, cloudScale: 0.25, cloudSteps: [20, 56, 24], lightSteps: 4, cloudDetail: true, godRays: 12, shadowSteps: 96, cloudShadowEvery: 2, trees: 140000, lod: 0, heroMaps: 2048, fullMaps: 2048, heroMasks: 2048, bloom: true, rockDetail: true },
-  medium: { tier: 'medium', dpr: 1.5, supersample: 1.25, cloudScale: 0.25, cloudSteps: [14, 40, 16], lightSteps: 3, cloudDetail: true, godRays: 8, shadowSteps: 72, cloudShadowEvery: 3, trees: 70000, lod: 1, heroMaps: 2048, fullMaps: 1024, heroMasks: 1024, bloom: true, rockDetail: true },
+  high: { tier: 'high', dpr: 2, supersample: 1.3, cloudScale: 0.25, cloudSteps: [20, 56, 24], lightSteps: 4, cloudDetail: true, godRays: 12, shadowSteps: 96, cloudShadowEvery: 2, trees: 140000, lod: 0, heroMaps: 2048, fullMaps: 2048, heroMasks: 2048, bloom: true, rockDetail: true, bakeSize: 4096, maxPixels: 2.6 },
+  medium: { tier: 'medium', dpr: 1.5, supersample: 1.25, cloudScale: 0.25, cloudSteps: [14, 40, 16], lightSteps: 3, cloudDetail: true, godRays: 8, shadowSteps: 72, cloudShadowEvery: 3, trees: 70000, lod: 1, heroMaps: 2048, fullMaps: 1024, heroMasks: 1024, bloom: true, rockDetail: true, bakeSize: 2048, maxPixels: 2.1 },
   // móvil de gama media: nubes a 1/8 y con menos pasos, sin sombras de nube animadas, bosque reducido
-  low: { tier: 'low', dpr: 1, supersample: 1, cloudScale: 0.125, cloudSteps: [10, 28, 12], lightSteps: 2, cloudDetail: false, godRays: 0, shadowSteps: 48, cloudShadowEvery: 0, trees: 24000, lod: 2, heroMaps: 2048, fullMaps: 1024, heroMasks: 1024, bloom: true, rockDetail: false },
+  low: { tier: 'low', dpr: 1, supersample: 1, cloudScale: 0.125, cloudSteps: [10, 28, 12], lightSteps: 2, cloudDetail: false, godRays: 0, shadowSteps: 48, cloudShadowEvery: 0, trees: 24000, lod: 2, heroMaps: 2048, fullMaps: 1024, heroMasks: 1024, bloom: true, rockDetail: false, bakeSize: 2048, maxPixels: 1.3 },
 };
 
 /** Estimación inicial por dispositivo; la medición real del plano 1 la corrige después. */
@@ -67,7 +71,7 @@ export class AdaptiveScale {
   /** media actual en ms */
   average = 0;
 
-  constructor(private targetMs: number, private min = 0.55) {}
+  constructor(private targetMs: number, private min = 0.6) {}
 
   /** Devuelve true si la escala ha cambiado. */
   sample(frameMs: number): boolean {
@@ -81,10 +85,12 @@ export class AdaptiveScale {
     for (let k = 0; k < 60; k++) s += this.samples[k];
     this.average = s / 60;
     const prev = this.scale;
-    if (this.average > this.targetMs * 1.12) this.scale = Math.max(this.min, this.scale - 0.1);
-    else if (this.average < this.targetMs * 0.72) this.scale = Math.min(1, this.scale + 0.1);
+    // Baja pronto y sube con mucha cautela: cada cambio rehace los objetivos de render y se nota como un salto de
+    // nitidez, así que es preferible quedarse algo por debajo a oscilar.
+    if (this.average > this.targetMs * 1.15) this.scale = Math.max(this.min, this.scale - 0.1);
+    else if (this.average < this.targetMs * 0.6) this.scale = Math.min(1, this.scale + 0.1);
     if (prev === this.scale) return false;
-    this.cooldown = 120;
+    this.cooldown = 300;
     return true;
   }
 }

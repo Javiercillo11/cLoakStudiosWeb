@@ -10,18 +10,21 @@ Rama `hiperrealismo`. Todo sigue saliendo de un único progreso `p ∈ [0,1)`; e
 | Mallas | `tools/terrain/mesh.mjs` | RTIN en tres niveles (1 M / 120.000 / 30.000 triángulos) con relieve 3D en las paredes. |
 | Mapas horneados | `tools/terrain/bake.mjs` | `*_maps_*`: normal, oclusión hasta 1,5 km y curvatura. `*_masks_*`: espesor de nieve y caudal acumulado. |
 | Texturas | `tools/assets/textures.mjs` | Roca PBR de Poly Haven (CC0) empaquetada por canales en KTX2 de 1K. |
-| Material | `src/world/Mountain.ts` | Roca triplanar a dos escalas con mezcla por altura contra la nieve simulada; nieve y hielo procedurales. |
+| Material | `src/world/Mountain.ts` | En dos tiempos. Al cargar, lo que solo depende del lugar (nieve, hielo, estratos, canales, tinte de la roca, oclusión) se hornea en la GPU en tres texturas en planta por zona. En cada fotograma el material lee esas texturas y añade la roca triplanar, la luz que atraviesa la nieve y los destellos. |
 | Cielo | `src/world/SkyModel.ts`, `Atmosphere.ts` | Modelo físico en CPU (Rayleigh, Mie, ozono) tabulado al arrancar en una textura 3D: acimut × elevación × elevación del sol. De él salen el color del cielo, el del sol y la luz ambiente. |
 | Luz | `src/world/DayCycle.ts`, `main.ts` | Sol con el color de su transmitancia; ambiente = irradiancia del cielo desde arriba y rebote de la nieve desde abajo. |
 | Sombras | `src/world/Shadows.ts` | `TerrainShadow`: mapa de alturas de sombra (borde de la sombra y distancia a la cresta que la proyecta), 1024² en la zona central y 512² en el terreno completo. Se rehace solo cuando el sol se mueve. Lo consultan la superficie, las nubes y los rayos solares. |
 | Nubes | `src/world/Clouds.ts` | Marcha de rayos a 1/4 de resolución con reproyección temporal. Tres capas (niebla de valle, mar de nubes, cúmulos altos) con torres, bordes deformados por ruido y masa orográfica pegada al pico. Reciben la sombra de la montaña. |
 | Rayos solares | `src/world/Clouds.ts` | Marcha corta de la bruma en el mismo pase: cada muestra mira si está a la sombra del relieve o de las nubes. |
 | Compositor | `src/world/Compositor.ts` | Perspectiva aérea por canal (Rayleigh + bruma), nubes, niebla del bucle, bloom, AgX, etalonaje desaturado, FXAA, viñeta y grano. |
-| Calidad | `src/core/Quality.ts` | Tres perfiles y `profileFor(backend)`, que aligera WebGL 2. Resolución adaptativa en caliente. |
+| Calidad | `src/core/Quality.ts` | Tres perfiles y `profileFor(backend)`, que aligera WebGL 2. Tope de píxeles renderizados por perfil (`maxPixels`) y resolución adaptativa en caliente. |
 
 ## Decisiones que conviene conocer
 
-- **Límite de 16 texturas por shader.** El material de la montaña usa 15. El mapa de sombras guarda la altura absoluta del borde (centrada en 1.500 m para aprovechar los 16 bits) para no necesitar leer además el mapa de alturas.
+- **El ruido procedural no se calcula por píxel.** Medido a 1080p, costaba unos 20 ms de un fotograma de 45: siete ruidos de Perlin y ocho lecturas de ruido 3D por píxel. Ahora se hornea una vez al cargar (y otra cuando llegan los mapas definitivos). El detalle sale de texturas con mipmaps, así que tampoco centellea al mover la cámara.
+- **Pase previo de profundidad** para la montaña: el color solo se calcula en los píxeles que quedan a la vista.
+- **Una pantalla 4K no se pinta a 4K.** Cada perfil tiene un tope de píxeles (2,6 M en el alto); por encima, el navegador escala la imagen. `?pixels=8.3` lo sube a 4K nativo para probar en una GPU potente.
+- **Límite de 16 texturas por shader.** El material de la montaña usa 13 en tiempo real y 9 al hornear. El mapa de sombras guarda la altura absoluta del borde (centrada en 1.500 m para aprovechar los 16 bits) para no necesitar leer además el mapa de alturas.
 - **La nieve no es ruido.** Su reparto viene del mapa de espesor simulado; el ruido solo deshilacha el borde.
 - **El detalle fino de la roca lo ponen las texturas**, no el mapa de normales horneado: por eso el perfil alto usa el mapa de 2048² y ya no existe el de 4096².
 - **La niebla del bucle acaba en el blanco exacto de la portada** (`#f2f4f6`), aplicado después del etalonaje.
@@ -47,8 +50,12 @@ Scripts para el MCP de Playwright (`browser_run_code_unsafe { filename }`), todo
 | `tools/verify/framing.js` | Posición de la cima en pantalla a lo largo del recorrido |
 | `tools/verify/profiles.js` | Perfiles alto, medio, bajo y WebGL 2: errores y fugas tras tres vueltas |
 | `tools/verify/quick.js` | Cinco planos con la interfaz visible |
+| `tools/verify/cloudtime.js` | Tramo del recorrido que la cámara pasa dentro de la nube |
+| `tools/verify/looks.js` | Cuatro planos con el cielo actual y con `?look=arctic` |
 
-Parámetros de depuración nuevos: `?noclouds` (sin nubes) y `?noshadow` (sin sombra del relieve). `node tools/terrain/view.mjs <archivo.f32> <lado> <salida.png>` dibuja vistas oblicuas de un mapa de alturas sin pasar por el navegador.
+Parámetros de depuración nuevos: `?noclouds` (sin nubes), `?noshadow` (sin sombra del relieve), `?look=arctic` (cielo blanco e imagen monocroma), `?pixels=n` (tope de píxeles en millones), `?bake=2048|4096`, `?ss=n` (supersampling), `?rock=0` (roca a una escala) y `?prepass=0`. `node tools/terrain/view.mjs <archivo.f32> <lado> <salida.png>` dibuja vistas oblicuas de un mapa de alturas sin pasar por el navegador.
+
+**Medir sin capturas.** Una captura de pantalla atasca la GPU durante un rato y los tiempos por frame que se midan después salen inflados varias veces. Además, el portátil de referencia baja de rendimiento tras un rato de carga (el mismo fotograma con material plano pasó de 4 ms a 13 ms a lo largo de una sesión): solo son comparables las medidas tomadas seguidas, alternando variantes.
 
 Las capturas de pantalla pueden mostrar un fotograma anterior si la ventana del navegador está tapada. Para medir un color con certeza, leer el lienzo con `createImageBitmap` justo después de `__espiral.step(1)`.
 

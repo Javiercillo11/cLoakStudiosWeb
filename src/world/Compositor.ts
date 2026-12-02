@@ -29,7 +29,7 @@ export class Compositor {
     camWorld: uniform(new THREE.Matrix4()),
     camPos: uniform(new THREE.Vector3()),
     exposure: uniform(1),
-    grain: uniform(0.03),
+    grain: uniform(0.02),
     /** Punto blanco del etalonaje: AgX nunca llega a 1, así que el blanco de la nieve se estira hasta aquí. */
     white: uniform(0.915),
     /** Contraste del etalonaje (potencia sobre la imagen ya en pantalla). */
