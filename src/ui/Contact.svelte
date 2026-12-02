@@ -1,5 +1,6 @@
 <script lang="ts">
   import { SITE } from '../data/site';
+  import { CONTACT_PROMPT } from '../world/journey';
   import { ui } from './state.svelte';
 
   let copied = $state(false);
@@ -19,7 +20,7 @@
 
 <div class="contact" style="opacity:{ui.contact}" inert={ui.contact < 0.5}>
   <a href="mailto:{SITE.email}" onclick={copy}>{SITE.email}</a>
-  <a class="talk" href="mailto:{SITE.email}" onclick={copy} aria-live="polite">{copied ? 'Copiado' : '¿Hablamos?'}</a>
+  <a class="talk" href="mailto:{SITE.email}" onclick={copy} aria-live="polite">{copied ? 'Copiado' : CONTACT_PROMPT}</a>
 </div>
 
 <style>

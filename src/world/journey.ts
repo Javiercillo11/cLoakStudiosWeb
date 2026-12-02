@@ -85,6 +85,7 @@ export const heading = (p: number) => ((spiralAngle(wrap01(p)) * 180) / Math.PI)
 
 // ── Planos y estaciones ──────────────────────────────────────────────────────
 export interface Shot { id: number; name: string; from: number; to: number }
+export const CONTACT_PROMPT = '¿Hablamos?';
 export const SHOTS: readonly Shot[] = [
   { id: 1, name: 'Nubes altas', from: 0, to: 0.08 },
   { id: 2, name: 'Cumbre', from: 0.08, to: 0.2 },
