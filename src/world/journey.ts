@@ -74,7 +74,10 @@ export function keyed(keys: readonly (readonly [number, number])[]) {
 // ── Altitud ──────────────────────────────────────────────────────────────────
 // Actos: I 3.000–2.600 m (0–20 %), II 2.600–2.000 (20–40 %), III 2.000–600 (40–80 %), IV 600–0 (80–100 %).
 // Más lenta arriba para contemplar, más rápida en las laderas.
-const altitudeCurve = monotone([0, 0.08, 0.2, 0.4, 0.8, 0.92, 1], [3000, 2900, 2600, 2000, 600, 150, 0]);
+// Escalón en el mar de nubes: la banda densa (≈ 2.560–2.170 m) se cruza en un 7 % del recorrido en lugar de un 13 %,
+// a unas dos veces el ritmo de las laderas, y después la cámara baja despacio por debajo del techo de nubes.
+// Así la estación del 20–40 % se pasa viendo la montaña y no dentro del blanco.
+const altitudeCurve = monotone([0, 0.08, 0.2, 0.215, 0.285, 0.4, 0.8, 0.92, 1], [3000, 2900, 2600, 2565, 2170, 2000, 600, 150, 0]);
 export const altitude = (p: number) => altitudeCurve(wrap01(p));
 
 // ── Espiral ──────────────────────────────────────────────────────────────────
