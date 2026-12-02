@@ -35,6 +35,8 @@ export class Compositor {
     contrast: uniform(1.06),
     /** Saturación del etalonaje: naturalista pero contenida. */
     saturation: uniform(0.82),
+    /** Fuerza del reparto frío/cálido (0 = sin tinte). */
+    split: uniform(1),
     /** Peso de la dispersión de Rayleigh en la perspectiva aérea (1 = aire real). */
     rayleigh: uniform(1.6),
     vignette: uniform(0.16),
@@ -101,15 +103,17 @@ export class Compositor {
         const bw = max(float(1.5).sub(abs(f.x.sub(ox))), 0.0).mul(max(float(1.5).sub(abs(f.y.sub(oy))), 0.0));
         const dw = float(1.0).div(abs(c.b.sub(refDist)).div(refDist.mul(0.04).add(1.0)).add(1.0).pow(4.0));
         // suelo de peso: si ninguna muestra coincide en profundidad (árbol fino ante fondo lejano) se usa el promedio
-        const w = bw.mul(dw.add(0.002));
+        // una nube opaca tapa lo que hay detrás: ahí los saltos de profundidad de la escena no deben romper el filtrado
+        const w = bw.mul(mix(float(1.0), dw, sstep(0.05, 0.6, c.a)).add(0.002));
         acc.addAssign(c.mul(w)); wsum.addAssign(w);
       }
       const cloud = acc.div(max(wsum, 1e-9));
       const sunLight = env.keyColor.mul(env.keyIntensity).mul(0.5);
       // dentro de la nube la luz del cielo y la que sube de la nieve llegan de todas partes
-      const ambLight = env.skyIrr.add(env.groundBounce.mul(0.6)).mul(0.62);
+      const ambLight = env.skyIrr.add(env.groundBounce.mul(0.6)).mul(1.15);
       const cloudCol = sunLight.mul(cloud.r).add(ambLight.mul(cloud.g));
-      col.assign(col.mul(cloud.a).add(cloudCol));
+      // los rayos solares restan luz en las columnas de sombra: nunca por debajo de cero
+      col.assign(max(col.mul(cloud.a).add(cloudCol), vec3(0.0)));
 
       // niebla del bucle: cubre la imagen por completo en p = 0 y p = 1
       const ov = env.fogOverride;
@@ -159,7 +163,13 @@ export class Compositor {
       // saturación contenida y un leve reparto frío/cálido: sombras hacia el azul, altas luces templadas
       const luma = dot(graded, vec3(0.2126, 0.7152, 0.0722));
       const sat = mix(vec3(luma), graded, u.saturation);
-      const display = sat.mul(mix(vec3(0.97, 1.0, 1.045), vec3(1.02, 1.0, 0.975), sstep(0.15, 0.8, luma))).toVar();
+      // …y neutro en el blanco puro: la niebla del bucle tiene que casar con el blanco de la portada
+      const tint = mix(mix(vec3(0.97, 1.0, 1.045), vec3(1.02, 1.0, 0.975), sstep(0.15, 0.8, luma)), vec3(1.0), sstep(0.8, 0.94, luma));
+      const display = sat.mul(mix(vec3(1.0), tint, u.split)).toVar();
+
+      // Dentro del bucle la niebla acaba siendo exactamente el blanco de la portada (#f2f4f6), sea cual sea la luz
+      // y el etalonaje: el salto de p = 1 a p = 0 y la entrada desde la página no pueden notarse.
+      display.assign(mix(display, vec3(0.949, 0.957, 0.965), sstep(0.85, 1.0, env.fogOverride)));
 
       // HUD: el texto entra antes de la viñeta y el grano para integrarse en la imagen
       display.assign(mix(display, u.hudColor, hudNode.sample(uvN).a));

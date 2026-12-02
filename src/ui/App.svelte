@@ -51,7 +51,9 @@
 <style>
   .hud {
     position: absolute; inset: 0; pointer-events: none;
-    color: var(--ink); --line: rgba(37, 42, 50, 0.28); --dim: rgba(37, 42, 50, 0.56); --veil: rgba(242, 244, 246, 0.72);
+    color: var(--ink); --line: rgba(37, 42, 50, 0.34); --dim: rgba(37, 42, 50, 0.74); --veil: rgba(242, 244, 246, 0.72);
+    /* la escena ya no es blanca: un halo claro mantiene la tinta legible sobre roca, cielo y sombra */
+    text-shadow: 0 0 12px rgba(242, 244, 246, 0.8), 0 0 4px rgba(242, 244, 246, 0.85);
     font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.04em; font-variant-numeric: tabular-nums;
     opacity: 0; transition: opacity 1.6s ease 0.6s, color 1.2s ease;
   }

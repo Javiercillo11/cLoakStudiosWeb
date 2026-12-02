@@ -110,7 +110,7 @@ const HH = read('hero.f32'), H = read('full.f32');
 const HN = meta.heroSize, N = meta.fullSize;
 // prefiltro corto (≈ 3,5 m): quita el escalón de rejilla sin borrar el relieve; la nieve simulada ya alisa lo que tapa
 const HS = gaussian(HH, HN, 1.4), FS = gaussian(H, N, 0.6);
-for (const d of [1, 2, 4, 8]) bake('hero', HS, HN, meta.heroSpan / HN, HN / d, 0);
+for (const d of [2, 4, 8]) bake('hero', HS, HN, meta.heroSpan / HN, HN / d, 0);
 for (const d of [1, 2, 4]) bake('full', FS, N, meta.extent / N, N / d, 0);
 
 // Máscaras para el material: R = espesor de nieve (0–3 m), G = caudal acumulado (log), B y A libres.

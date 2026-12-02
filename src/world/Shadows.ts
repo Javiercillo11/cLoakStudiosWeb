@@ -9,6 +9,8 @@ import type { Terrain } from './Terrain';
 /** Alcance de la sombra del relieve (m): con el sol a 14° una cima de 2.800 m sombrea hasta 11 km. */
 const REACH = 12000;
 const REF = 1500;
+/** ?noshadow apaga la sombra del relieve (depuración). */
+const DEBUG_OFF = typeof location !== 'undefined' && new URLSearchParams(location.search).has('noshadow');
 
 /**
  * Sombra del relieve como mapa de alturas de sombra.
@@ -25,7 +27,9 @@ export class TerrainShadow {
   private fullQuad: THREE.QuadMesh;
   private dir = uniform(new THREE.Vector2(1, 0));
   private tanEl = uniform(0.5);
-  private last = new THREE.Vector3();
+  readonly last = new THREE.Vector3();
+  /** Número de veces que se han rehecho los mapas (diagnóstico). */
+  updates = 0;
   private lastReady = -1;
   private frame = 0;
   /** Cada cuántos frames, como mucho, se rehace mientras el sol se mueve. */
@@ -74,7 +78,7 @@ export class TerrainShadow {
     const ready = this.terrain.heroReady.value;
     const moved = this.last.distanceToSquared(keyDir) > 2.5e-7 || ready !== this.lastReady; // ≈ 0,03°
     if (!force && (!moved || this.frame % this.every !== 0) && this.lastReady >= 0) return;
-    this.last.copy(keyDir); this.lastReady = ready;
+    this.last.copy(keyDir); this.lastReady = ready; this.updates++;
     const hl = Math.hypot(keyDir.x, keyDir.z) || 1e-5;
     this.dir.value.set(keyDir.x / hl, keyDir.z / hl);
     this.tanEl.value = keyDir.y / hl;
@@ -95,7 +99,8 @@ export class TerrainShadow {
     const edge = mix(sF.r, sH.r, inHero).add(REF), occ = mix(sF.g, sH.g, inHero).mul(REACH);
     // penumbra: crece con la distancia a la cresta que proyecta la sombra (el sol no es un punto)
     const w = occ.mul(0.011).add(mix(float(14.0), float(3.5), inHero));
-    return sstep(w.negate(), w, pos.y.add(bias).sub(edge));
+    const vis = sstep(w.negate(), w, pos.y.add(bias).sub(edge));
+    return DEBUG_OFF ? float(1.0) : vis;
   }
 }
 

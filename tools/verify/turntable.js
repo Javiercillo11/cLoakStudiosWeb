@@ -1,7 +1,7 @@
 // Montaña sola (sin nubes) desde 8 azimuts × 2 alturas, para comparar siluetas entre versiones.
 // Capturas en shots/<prefijo>_NN.jpg (globalThis.__prefix, por defecto «tt»).
 async (page) => {
-  const prefix = globalThis.__prefix || 'tt2';
+  const prefix = globalThis.__prefix || 'tt';
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('http://localhost:5190/?manual&t=5&nohud&noclouds&p=0.3&cam=0,0,0,0,0,0');
   await page.waitForFunction(() => window.__espiral && window.__espiral.step && window.__espiral.stage === 'b', null, { timeout: 180000 });

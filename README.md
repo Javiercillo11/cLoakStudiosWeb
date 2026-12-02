@@ -2,7 +2,7 @@
 
 Web inmersiva de cLoak Studios: un descenso en espiral alrededor de una sola montaña, de la cumbre al valle, siempre de día. Al llegar abajo la pantalla se cubre de nubes blancas, aparece el logo del estudio en el centro y, al seguir bajando, se desvanece y la cámara sale de nuevo sobre la cumbre, sin corte visible. El scroll es infinito y controla el descenso en ambos sentidos.
 
-Dirección cromática **Arctic White**: un mundo alpino monocromático en el que cielo, nubes, nieve, hielo y roca se distinguen por la luz y por la respuesta de cada material, no por el color.
+Dirección visual **naturalista desaturada** (rama `hiperrealismo`): roca con color real, cielo físico, sombras azuladas y luz cálida cuando el sol está bajo, con la saturación contenida. La portada y la niebla del bucle siguen siendo blancas. El detalle de cada sistema está en [`docs/hiperrealismo/arquitectura.md`](docs/hiperrealismo/arquitectura.md).
 
 ## Uso
 
@@ -30,6 +30,8 @@ Requiere Node ≥ 22.23. Las versiones de las dependencias están fijadas.
 | `?manual` | No arranca el bucle: los frames se avanzan con `__espiral.step(n)` |
 | `?view=cloud\|trans\|depth\|reproj` | Vistas de depuración del compositor |
 | `?cam=x,y,z,tx,ty,tz` | Cámara libre para revisar el modelo |
+| `?noclouds` | Apaga las nubes para ver la montaña sola |
+| `?noshadow` | Apaga la sombra del relieve |
 | `#debug` | Panel de ajuste (Tweakpane) y medidor de frames (stats-gl) |
 
 ## Cómo funciona
@@ -64,7 +66,9 @@ tools/
 - **Renderer:** `WebGPURenderer` de three 0.187 con fallback automático a WebGL 2. Todos los shaders están en TSL, así que ambos backends comparten código y dan la misma imagen.
 - **Nubes:** pase aparte a 1/4 de resolución (1/8 en móvil), ruido Perlin-Worley 128³ más detalle 32³, Beer-Lambert con cola de dispersión múltiple, powder, Henyey-Greenstein de doble lóbulo, jitter de ruido azul y reproyección temporal. El historial se reinicia en el salto del bucle.
 - **Bucle:** `fogOverride` cubre la imagen en 92–100 % y 0–5 %. Un límite de velocidad impide cruzarlo de un frame.
-- **Montaña:** mapa de alturas propio (pico central, aristas, estratos, erosión hidráulica), mallas adaptativas RTIN en tres LOD y mapas de normal, oclusión y curvatura horneados desde el mapa de alta densidad.
+- **Montaña:** mapa de alturas propio a partir de un esqueleto de aristas (horn asimétrico con circos), erosión fluvial e hidráulica, estratos y manto de nieve simulado; mallas adaptativas RTIN en tres LOD con relieve 3D en las paredes; mapas de normal, oclusión, curvatura, nieve y caudal horneados.
+- **Roca:** texturas PBR reales en proyección triplanar, a dos escalas.
+- **Cielo y luz:** modelo físico de Rayleigh y Mie tabulado al arrancar; de él salen el cielo, el color del sol, la luz ambiente y la perspectiva aérea. La sombra del relieve es un mapa de alturas de sombra que también cae sobre las nubes y recorta los rayos solares.
 - **Luz:** siempre de día, de la mañana en la cumbre a la tarde en el valle (decisión del 2 dic 2026: sin noche). El norte de la escena está girado 97° para que la espiral pase por la cara sur a mediodía y mire al sol al alba.
 - **Texto:** altímetro, frases y bienvenida en HTML (nítidos a cualquier resolución), con la tipografía monoespaciada de los datos; las frases aparecen centradas, letra a letra según el scroll. El HUD MSDF de WebGL (`src/hud/`) queda apagado. El mismo contenido existe en `#static` para lectores de pantalla y buscadores.
 - **Sonido:** dos bucles de viento (`src/audio/Wind.ts`) que siguen a la altitud y suben al atravesar las nubes; se activan con el primer clic, toque o tecla (los navegadores no dejan sonar nada antes) y el botón «Sonido» los silencia y lo recuerda.
@@ -75,21 +79,22 @@ tools/
 
 ## Recursos
 
-Todo lo que se sirve es propio. Para regenerarlo:
+Todo lo que se sirve es propio, salvo las texturas de roca (Poly Haven, CC0). Para regenerarlo:
 
 ```bash
 npm run noise     # public/assets/noise/
 npm run terrain   # mapa de alturas, mapas horneados y mallas en assets-src/
 npm run assets    # meshopt + KTX2 a public/assets/ (necesita el binario `ktx` de KTX-Software ≥ 4.4)
+node tools/assets/textures.mjs   # texturas de roca (las descarga de Poly Haven si faltan; necesita ffmpeg)
 ```
 
 Los generadores son deterministas (semilla fija). Las fuentes MSDF se generan con `msdf-bmfont-xml` a partir de Inter y JetBrains Mono (licencia OFL).
 
 | Presupuesto | Inicial | Total |
 |---|---|---|
-| Escritorio, nivel alto | 4,0 MB (< 5) | 18,9 MB (< 25) |
-| Escritorio, nivel medio | 4,0 MB (< 5) | 8,2 MB (< 25) |
-| Móvil, nivel bajo | 2,5 MB (< 3) | 6,4 MB (< 12) |
+| Escritorio, nivel alto | 4,3 MB (< 5) | 21,1 MB (< 25) |
+| Escritorio, nivel medio | 4,3 MB (< 5) | 15,0 MB (< 25) |
+| Móvil, nivel bajo | 2,8 MB (< 3) | 11,5 MB (< 12) |
 
 ## Verificación
 
@@ -100,7 +105,7 @@ Las comprobaciones visuales se hacen con Playwright sobre un navegador con GPU r
 - `tools/verify/stats.sh` — luminancia, saturación y recorte de cada captura.
 - `tools/verify/sheet.sh` — hoja de contactos.
 
-Resultados de referencia (Edge, Intel Arc 130V, 1920×1080): 60 fps en los nueve planos, en WebGPU y en WebGL 2. Saturación ≤ 2 % y recorte ≤ 0,02 % en todos los planos. La diferencia entre fotogramas consecutivos no cambia al cruzar el bucle.
+Resultados de referencia (Edge, Intel Arc 130V, 1280×720): 12–16 ms por frame en WebGPU con el perfil alto y 8–9 ms con el medio; sin fugas de memoria tras tres vueltas; la niebla es idéntica en los dos extremos del bucle. Medidas completas en `docs/hiperrealismo/arquitectura.md`.
 
 ## Pendiente
 
@@ -111,6 +116,7 @@ Resultados de referencia (Edge, Intel Arc 130V, 1920×1080): 60 fps en los nueve
 ## Créditos
 
 - Audio «Soft Wind Ambience», de cribbler, y «Soft Wind», de florianreichelt (Freesound, ambos CC0), recortados y convertidos en bucle.
+- Texturas de roca «Marble Cliff 05» y «Aerial Rocks 02», de Poly Haven (CC0).
 - three.js (MIT), Lenis (MIT), Svelte (MIT), Tweakpane y stats-gl (solo en depuración).
 - Técnicas de nubes inspiradas en Nubis (Guerrilla Games) y en Eanpa Sky de SkyeShark (MIT), sin código copiado.
 - Triangulación RTIN según el algoritmo de Martini (Mapbox, ISC), reimplementado.

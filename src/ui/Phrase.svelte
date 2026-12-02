@@ -16,7 +16,7 @@
     position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; width: max-content; max-width: 88vw; text-align: center;
     font-family: var(--font-mono); font-weight: 400; font-size: clamp(13px, 1.35vw, 17px); letter-spacing: 0.2em; text-transform: uppercase; line-height: 1.7;
     /* halo del color del fondo: legible sobre nieve y sobre roca sin cajas ni velos */
-    text-shadow: 0 0 14px rgba(242, 244, 246, 0.95), 0 0 4px rgba(242, 244, 246, 0.9);
+    text-shadow: 0 0 26px rgba(242, 244, 246, 0.9), 0 0 12px rgba(242, 244, 246, 0.95), 0 0 5px rgba(242, 244, 246, 0.95), 0 0 2px rgba(242, 244, 246, 0.9);
   }
   span { white-space: pre-wrap; }
 </style>

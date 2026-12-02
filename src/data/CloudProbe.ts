@@ -49,10 +49,12 @@ export class CloudProbe {
     const mid = this.shape(x * s * 0.61 + 0.53 + wx * 0.6, z * s * 0.61 + 0.27 + wy * 0.6, y * s * 0.61 + 0.11 + wz * 0.6);
     const lift = L.follow ? 0 : ((big - 0.5) * 0.5 + (mid - 0.5) * 0.3) * thick;
     const base = (L.follow ? ground : L.base) + lift;
-    const hf = (y - base) / thick;
+    // torres de cúmulo: mismo término que el shader
+    const tower = L.follow ? 0 : smooth(0.52, 0.78, big) * 1.25;
+    const hf = (y - base) / (thick * (1 + tower));
     const profile = L.follow
       ? Math.exp(hf * -2.6) * smooth(1.0, 0.7, hf) * smooth(-0.02, 0.02, hf)
-      : smooth(0.0, 0.32, hf) * smooth(1.0, 0.45, hf);
+      : smooth(0.0, 0.2, hf) * smooth(1.0, 0.4, hf);
     if (profile <= 0) return 0;
     const n = this.shape(x * s + wx, y * s * 1.9 + wy, z * s + wz);
     let cover = clamp(L.cover + (big - 0.5) * 0.42);

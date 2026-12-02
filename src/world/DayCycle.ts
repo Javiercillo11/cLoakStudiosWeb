@@ -66,7 +66,11 @@ export class DayCycle {
     const tab = this.irradianceTable;
     if (tab.length) {
       const f = w * (tab.length - 1), i = Math.min(tab.length - 2, f | 0), k = f - i;
-      this.skyIrradiance.setRGB(tab[i][0] + (tab[i + 1][0] - tab[i][0]) * k, tab[i][1] + (tab[i + 1][1] - tab[i][1]) * k, tab[i][2] + (tab[i + 1][2] - tab[i][2]) * k);
+      const r = tab[i][0] + (tab[i + 1][0] - tab[i][0]) * k, g = tab[i][1] + (tab[i + 1][1] - tab[i][1]) * k, b = tab[i][2] + (tab[i + 1][2] - tab[i][2]) * k;
+      // El modelo es de cielo despejado y dispersión casi simple: da una luz ambiente más azul que la real. Con nubes
+      // y rebotes múltiples el relleno es más neutro: se lleva a medio camino de su luminancia.
+      const l = 0.2126 * r + 0.7152 * g + 0.0722 * b, S = 0.5, G = 1.3;
+      this.skyIrradiance.setRGB((l + (r - l) * S) * G, (l + (g - l) * S) * G, (l + (b - l) * S) * G);
     }
     // rebote: la nieve de alrededor devuelve hacia arriba parte del sol y del cielo que recibe
     const sinEl = Math.max(0, this.sunDir.y), s = this.skyIrradiance, kI = this.keyIntensity * sinEl * 0.5;

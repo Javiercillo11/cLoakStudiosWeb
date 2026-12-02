@@ -6,7 +6,7 @@ import './style.css';
 import { Input } from './core/Input';
 import { params } from './core/params';
 import { Progress } from './core/Progress';
-import { AdaptiveScale, PROFILES, guessTier } from './core/Quality';
+import { AdaptiveScale, profileFor } from './core/Quality';
 import { initLoaders, loadDataMap, loadGeometry, loadTile } from './core/loaders';
 import { createRenderer } from './core/Renderer';
 import { CloudProbe } from './data/CloudProbe';
@@ -55,7 +55,7 @@ async function boot() {
   const { renderer, backend } = await createRenderer(canvas, params.webgl);
   ui.backend = backend;
   initLoaders(renderer);
-  const quality = PROFILES[guessTier(backend)];
+  const quality = profileFor(backend);
 
   // ── Etapa A: lo mínimo para entrar. El primer plano es niebla: bastan la malla ligera y mapas de 512² ──
   // barra de progreso: cada recurso cargado y cada plano precompilado cuenta un paso
@@ -74,7 +74,7 @@ async function boot() {
   const terrainShadow = new TerrainShadow(terrain, quality.tier === 'low' ? 512 : 1024, quality.shadowSteps);
   terrainShadow.every = quality.tier === 'high' ? 2 : 4;
   const hole = new HoleField();
-  const clouds = new Clouds(terrain, quality, noise, hole);
+  const clouds = new Clouds(terrain, quality, noise, hole, terrainShadow);
   clouds.shadowEvery = quality.cloudShadowEvery;
   const compositor = new Compositor(renderer, clouds, hud.target.texture);
   compositor.u.view.value = { cloud: 1, trans: 2, depth: 3, reproj: 1 }[params.view ?? ''] ?? 0;
@@ -84,7 +84,7 @@ async function boot() {
   scene.background = new THREE.Color(0x000000);
   const camera = new THREE.PerspectiveCamera(48, 1, 2, 90000);
 
-  const mountainMat = createMountainMaterial(terrain, noise, heroMaps, fullMaps, heroMasks, fullMasks, { texture: forestMask(terrain), span: FOREST_SPAN }, quality.tier !== 'low');
+  const mountainMat = createMountainMaterial(terrain, noise, heroMaps, fullMaps, heroMasks, fullMasks, { texture: forestMask(terrain), span: FOREST_SPAN }, quality.rockDetail);
   const mat = mountainMat.material;
   const mountain = new THREE.Mesh(geoLow, mat);
   const around = new THREE.Mesh(geoAround, mat);
@@ -147,7 +147,7 @@ async function boot() {
   let last = performance.now(), frame = 0, time = 0, uiClock = 0;
   const frameTimes = new Float32Array(120);
   const api = {
-    backend, params, progress, clouds, compositor, env, day, camera, scene, renderer, hud, input, ui, hover, hole, forest, village, quality, adaptive, mountain, wind,
+    backend, params, progress, terrainShadow, clouds, compositor, env, day, camera, scene, renderer, hud, input, ui, hover, hole, forest, village, quality, adaptive, mountain, wind,
     /** etapa de carga: 'a' al entrar, 'b' con la calidad final */
     stage: 'a',
     get p() { return progress.value; },

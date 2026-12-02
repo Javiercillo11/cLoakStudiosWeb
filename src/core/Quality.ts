@@ -17,6 +17,8 @@ export interface QualityProfile {
   /** fijo: muestras hacia la luz y erosión de detalle */
   lightSteps: number;
   cloudDetail: boolean;
+  /** fijo: pasos de los rayos solares en la bruma (0 = sin rayos) */
+  godRays: number;
   /** fijo: pasos del mapa de sombras del relieve (se recorre una vez por posición del sol, no por píxel) */
   shadowSteps: number;
   /** cada cuántos frames se rehace la sombra de las nubes (0 = estática) */
@@ -24,18 +26,21 @@ export interface QualityProfile {
   trees: number;
   /** malla y mapas de la montaña */
   lod: 0 | 1 | 2;
-  heroMaps: 4096 | 2048 | 1024;
+  /** El detalle fino de la roca lo ponen las texturas en mosaico: el mapa horneado de 4096² ya no compensa sus 14 MB. */
+  heroMaps: 2048 | 1024;
   fullMaps: 2048 | 1024;
   /** máscaras de nieve y caudal de la zona central */
   heroMasks: 2048 | 1024;
   bloom: boolean;
+  /** roca a dos escalas más una segunda textura de relieve (15 lecturas triplanares en vez de 6) */
+  rockDetail: boolean;
 }
 
 export const PROFILES: Record<Tier, QualityProfile> = {
-  high: { tier: 'high', dpr: 2, supersample: 1.3, cloudScale: 0.25, cloudSteps: [20, 56, 24], lightSteps: 4, cloudDetail: true, shadowSteps: 96, cloudShadowEvery: 2, trees: 140000, lod: 0, heroMaps: 4096, fullMaps: 2048, heroMasks: 2048, bloom: true },
-  medium: { tier: 'medium', dpr: 1.5, supersample: 1.25, cloudScale: 0.25, cloudSteps: [14, 40, 16], lightSteps: 3, cloudDetail: true, shadowSteps: 72, cloudShadowEvery: 3, trees: 70000, lod: 1, heroMaps: 2048, fullMaps: 1024, heroMasks: 1024, bloom: true },
+  high: { tier: 'high', dpr: 2, supersample: 1.3, cloudScale: 0.25, cloudSteps: [20, 56, 24], lightSteps: 4, cloudDetail: true, godRays: 12, shadowSteps: 96, cloudShadowEvery: 2, trees: 140000, lod: 0, heroMaps: 2048, fullMaps: 2048, heroMasks: 2048, bloom: true, rockDetail: true },
+  medium: { tier: 'medium', dpr: 1.5, supersample: 1.25, cloudScale: 0.25, cloudSteps: [14, 40, 16], lightSteps: 3, cloudDetail: true, godRays: 8, shadowSteps: 72, cloudShadowEvery: 3, trees: 70000, lod: 1, heroMaps: 2048, fullMaps: 1024, heroMasks: 1024, bloom: true, rockDetail: true },
   // móvil de gama media: nubes a 1/8 y con menos pasos, sin sombras de nube animadas, bosque reducido
-  low: { tier: 'low', dpr: 1, supersample: 1, cloudScale: 0.125, cloudSteps: [10, 28, 12], lightSteps: 2, cloudDetail: false, shadowSteps: 48, cloudShadowEvery: 0, trees: 24000, lod: 2, heroMaps: 2048, fullMaps: 1024, heroMasks: 1024, bloom: true },
+  low: { tier: 'low', dpr: 1, supersample: 1, cloudScale: 0.125, cloudSteps: [10, 28, 12], lightSteps: 2, cloudDetail: false, godRays: 0, shadowSteps: 48, cloudShadowEvery: 0, trees: 24000, lod: 2, heroMaps: 2048, fullMaps: 1024, heroMasks: 1024, bloom: true, rockDetail: false },
 };
 
 /** Estimación inicial por dispositivo; la medición real del plano 1 la corrige después. */
@@ -82,4 +87,14 @@ export class AdaptiveScale {
     this.cooldown = 120;
     return true;
   }
+}
+
+/**
+ * Perfil efectivo para un backend. En WebGL 2 el material de la montaña cuesta casi el doble que en WebGPU
+ * (medido: 25 ms frente a 13 ms por frame en el perfil medio), así que se renuncia a lo más caro: la segunda
+ * escala de roca, los rayos solares y el supersampling.
+ */
+export function profileFor(backend: 'webgpu' | 'webgl2'): QualityProfile {
+  const q = PROFILES[guessTier(backend)];
+  return backend === 'webgl2' ? { ...q, supersample: 1, rockDetail: false, godRays: 0 } : q;
 }
