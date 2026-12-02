@@ -24,7 +24,7 @@ export interface MountainNodes {
  * - Roca: gris hielo con estratos, fracturas y rugosidad irregular.
  * Mapas horneados (RG normal de mundo, B oclusión, A curvatura) en dos escalas: zona central y entorno.
  */
-export function createMountainMaterial(terrain: Terrain, noise: NoiseSet, heroMaps: THREE.Texture, fullMaps: THREE.Texture, heroMasks: THREE.Texture, fullMasks: THREE.Texture, forest?: { texture: THREE.Texture; span: number }) {
+export function createMountainMaterial(terrain: Terrain, noise: NoiseSet, heroMaps: THREE.Texture, fullMaps: THREE.Texture, heroMasks: THREE.Texture, fullMasks: THREE.Texture, forest?: { texture: THREE.Texture; span: number }, detail = true) {
   const half = terrain.half, extent = terrain.meta.extent;
   const heroSpan = (terrain.meta as any).heroSpan ?? 10000, heroHalf = heroSpan / 2;
 
@@ -56,6 +56,36 @@ export function createMountainMaterial(terrain: Terrain, noise: NoiseSet, heroMa
   const fullMaskNode = texture(fullMasks, wp.xz.add(half).div(extent));
   const masks = mix(fullMaskNode, heroMaskNode, sstep(0.0, 350.0, edge)).toVar();
   const snowDepth = masks.r;
+  const flow = masks.g;
+
+  // ── roca: texturas reales en proyección triplanar ──────────────────────────
+  // Los mapas horneados se proyectan en planta y en una pared se estiran; las texturas de roca se proyectan
+  // por los tres ejes de mundo y se mezclan según la normal, así que en una pared vertical no se deforman.
+  // Dos escalas multiplicadas (46 m y 310 m) rompen la repetición. Las texturas llegan en la etapa B de la
+  // carga: hasta entonces hay un gris neutro de 1×1.
+  const flat = (r: number, g: number, b: number, a: number) => { const t = new THREE.DataTexture(new Uint8Array([r, g, b, a]), 1, 1); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; return t; };
+  const tiles: Record<string, { tex: THREE.Texture; nodes: any[] }> = {
+    col: { tex: flat(150, 140, 125, 128), nodes: [] }, nrm: { tex: flat(128, 128, 200, 255), nodes: [] }, nrmB: { tex: flat(128, 128, 128, 255), nodes: [] },
+  };
+  const sample = (key: string, uvN: any) => { const n = texture(tiles[key].tex, uvN); tiles[key].nodes.push(n); return n; };
+  const tw0 = pow(abs(n0), vec3(4.0));
+  const tw = tw0.div(tw0.x.add(tw0.y).add(tw0.z)).toVar();
+  const tri = (key: string, scale: number, off: number) => {
+    const q = wp.div(scale).add(off);
+    const x = sample(key, q.zy), y = sample(key, q.xz), z = sample(key, q.xy);
+    return { x, y, z, mix: x.mul(tw.x).add(y.mul(tw.y)).add(z.mul(tw.z)) };
+  };
+  // normal de tangente de cada proyección llevada a mundo (mezcla tipo UDN)
+  const triNormal = (t: { x: any; y: any; z: any }, k: number) => {
+    const dx = t.x.rg.mul(2.0).sub(1.0), dy = t.y.rg.mul(2.0).sub(1.0), dz = t.z.rg.mul(2.0).sub(1.0);
+    return vec3(0.0, dx.y, dx.x).mul(tw.x).add(vec3(dy.x, 0.0, dy.y).mul(tw.y)).add(vec3(dz.x, dz.y, 0.0).mul(tw.z)).mul(k);
+  };
+  const cA1 = tri('col', 46, 0), nA1 = tri('nrm', 46, 0);
+  const cA2 = detail ? tri('col', 310, 0.37) : null, nA2 = detail ? tri('nrm', 310, 0.37) : null, nB = detail ? tri('nrmB', 140, 0.11) : null;
+  const rockTex = (cA2 ? cA1.mix.rgb.mul(cA2.mix.rgb).mul(2.4) : cA1.mix.rgb).toVar();
+  const rockH = (cA2 ? cA1.mix.a.mul(0.5).add(cA2.mix.a.mul(0.5)) : cA1.mix.a).toVar();
+  let rockGrad: any = triNormal(nA1, 0.55);
+  if (nA2 && nB) rockGrad = rockGrad.add(triNormal(nA2, 1.4)).add(triNormal(nB, 0.9));
   const curv = maps.a; // > 0,5 convexo (aristas), < 0,5 cóncavo (grietas)
 
   // ── ruido de mundo (las mismas texturas 3D que las nubes) ───────────────────
@@ -80,7 +110,8 @@ export function createMountainMaterial(terrain: Terrain, noise: NoiseSet, heroMa
   const ledgeT = wp.y.add(nMid.mul(60.0)).div(31.0);
   // repisas con nieve pegada dentro de la roca; las más finas que un píxel se funden en lugar de centellear
   const ledge = sstep(0.62, 0.9, fract(ledgeT)).mul(sstep(0.02, 0.1, snowDepth)).mul(0.75).mul(sstep(0.14, 0.03, fwidth(ledgeT)));
-  const snow = max(sstep(0.07, 0.24, snowDepth.add(nMid.sub(0.5).mul(0.1)).add(nFine.sub(0.5).mul(0.06)).add(sstep(0.3, 0.7, curv).mul(-0.03))), ledge).toVar();
+  // mezcla por altura: donde el manto es fino, los salientes de la roca asoman y la nieve queda en sus huecos
+  const snow = max(sstep(0.07, 0.24, snowDepth.add(nMid.sub(0.5).mul(0.1)).add(nFine.sub(0.5).mul(0.06)).add(sstep(0.3, 0.7, curv).mul(-0.03)).sub(rockH.sub(0.5).mul(0.16))), ledge).toVar();
   const rock = snow.oneMinus();
   // hielo: lenguas de glaciar y caras altas barridas por el viento
   const iceZone = sstep(1500.0, 2300.0, wp.y).mul(sstep(0.86, 0.62, slope)).mul(sstep(0.52, 0.66, nBig.mul(0.6).add(nMid.mul(0.4))));
@@ -104,7 +135,8 @@ export function createMountainMaterial(terrain: Terrain, noise: NoiseSet, heroMa
   const sastrugi = mix(float(0.5), pn(vec3(wp.x.div(14.0), wp.y.div(30.0), wp.z.div(7.0))), lod(6.0)); // estrías de viento
   const rockMid = pn(wp.div(19.0).add(3.1));
   const rockFine = mix(float(0.5), pn(wp.div(3.4).add(11.7)), lod(3.0));
-  const hRock = rockMid.mul(2.6).add(rockFine.mul(1.3).mul(near)).add(nMicro.mul(0.3).mul(near)).add(strata.mul(1.7)).add(fractures.mul(1.5));
+  // el grano de la roca lo ponen las texturas; por derivadas solo quedan los estratos y las fracturas grandes
+  const hRock = rockMid.mul(1.0).add(strata.mul(1.7)).add(fractures.mul(1.2));
   // la nieve no es una lámina lisa: canales de aludes que bajan por la línea de máxima pendiente, lomas de
   // acumulación y ondas de viento. Sin este relieve una pala uniforme se lee como un recorte de la montaña.
   // Los canales bajan en abanico desde la cima: se parametrizan por el ángulo alrededor del eje de la montaña
@@ -131,30 +163,38 @@ export function createMountainMaterial(terrain: Terrain, noise: NoiseSet, heroMa
   const r1 = cross(sy, n0), r2 = cross(n0, sx);
   const det = dot(sx, r1);
   const grad = sign(det).mul(dFdx(h).mul(r1).add(dFdy(h).mul(r2)));
-  const nW = normalize(abs(det).mul(n0).sub(grad)).toVar();
+  const nBump = normalize(abs(det).mul(n0).sub(grad));
+  const nW = normalize(nBump.add(rockGrad.mul(rock).mul(0.85))).toVar();
 
-  // ── albedo: blancos y grises fríos ─────────────────────────────────────────
+  // ── albedo: colores reales, contenidos ─────────────────────────────────────
   const band = fract(floor(strataT.div(2.0)).mul(0.754877));
-  // roca gris hielo: clara al sol, #8793A3 en sombra (paleta Arctic White)
-  const rockTone = mix(float(0.25), float(0.45), band.mul(0.45).add(nFine.mul(0.25)).add(nMid.mul(0.15)).add(fractures.mul(0.15)));
   const crack = sstep(0.5, 0.2, curv); // grietas más oscuras
-  const rockCol = vec3(0.93, 0.97, 1.05).mul(rockTone).mul(mix(float(1.0), float(0.66), crack.mul(0.7)));
-  // tono: los canales y las hondonadas quedan en gris hielo; las lomas barridas, blancas
-  const snowTone = mix(float(0.77), float(0.91), sastrugi.mul(0.25).add(nBig.mul(0.15)).add(mix(float(0.6), runnels.mul(0.5).add(runnelsFine.mul(0.5)), steepSnow).mul(0.35)).add(sstep(0.3, 0.62, curv).mul(0.25)));
-  const snowCol = vec3(0.985, 0.995, 1.0).mul(snowTone);
-  const iceCol = vec3(0.86, 0.92, 0.97).mul(mix(float(0.42), float(0.6), nMid));
+  // gneis pardo con bandas más claras y más oscuras; a gran escala alterna con una roca más gris
+  const rockLum = dot(rockTex, vec3(0.3, 0.5, 0.2));
+  const brown = mix(vec3(rockLum), rockTex, 0.7).mul(vec3(0.74, 0.66, 0.6)).mul(mix(float(0.55), float(1.15), band.mul(0.6).add(nMid.mul(0.4))));
+  const grey = vec3(0.6, 0.62, 0.66).mul(rockLum);
+  const rockCol = mix(brown, grey, sstep(0.42, 0.62, nBig))
+    .mul(mix(float(1.0), float(0.6), crack.mul(0.7)))
+    // regueros: el agua de fusión oscurece los canales por donde baja
+    .mul(mix(float(1.0), float(0.72), sstep(0.3, 0.55, flow)));
+  // nieve: blanco levemente frío; los canales y hondonadas algo más grises que las lomas barridas
+  const snowTone = mix(float(0.8), float(0.93), sastrugi.mul(0.25).add(nBig.mul(0.15)).add(mix(float(0.6), runnels.mul(0.5).add(runnelsFine.mul(0.5)), steepSnow).mul(0.35)).add(sstep(0.3, 0.62, curv).mul(0.25)));
+  const snowCol = vec3(0.93, 0.955, 0.99).mul(snowTone);
+  // hielo de glaciar: azul verdoso apagado, más oscuro que la nieve
+  const iceCol = vec3(0.5, 0.67, 0.76).mul(mix(float(0.5), float(0.78), nMid));
   // bajo el bosque la nieve queda en sombra y salpicada de ramas: de lejos la masa de árboles se lee en gris
   const canopy = forest ? texture(forest.texture, wp.xz.div(forest.span).add(0.5)).r.mul(sstep(0.25, 0.6, nFine.mul(0.5).add(nMid.mul(0.5)).add(0.15))) : float(0.0);
   const ground = mix(snowCol, vec3(0.3, 0.32, 0.34), canopy.mul(0.62));
   mat.colorNode = mix(rockCol, mix(ground, iceCol, ice), snow);
 
   // ── rugosidad: lo que diferencia los materiales ────────────────────────────
-  const rockRough = mix(float(0.62), float(0.96), nFine);
+  const rockRough = mix(float(0.6), float(0.97), nA1.mix.b);
   const snowRough = mix(float(0.82), float(0.97), nMicro);
   const iceRough = mix(float(0.12), float(0.34), nFine);
   mat.roughnessNode = mix(rockRough, mix(snowRough, iceRough, ice), snow);
   mat.normalNode = transformNormalToView(nW);
-  mat.aoNode = mix(float(1.0), ao, 0.9);
+  // la roca en sombra no debe quedar plana: las cavidades de la textura reciben menos luz ambiente
+  mat.aoNode = mix(float(1.0), ao, 0.9).mul(mix(float(1.0), sstep(0.15, 0.62, rockH).mul(0.6).add(0.4), rock));
 
   // ── términos propios: reflejo del cielo, dispersión de la nieve y destellos ──
   const V = normalize(cameraPosition.sub(wp));
@@ -179,11 +219,19 @@ export function createMountainMaterial(terrain: Terrain, noise: NoiseSet, heroMa
   if (dbg === 3) { mat.normalNode = null; mat.colorNode = vec3(0.8); mat.roughnessNode = float(0.9); mat.aoNode = null; mat.emissiveNode = null; }
 
   const nodes: MountainNodes = { snow, rock, ice, normalWorld: nW };
+  /** Texturas de roca definitivas (etapa B de la carga). */
+  const setTiles = (col: THREE.Texture, nrm: THREE.Texture, nrmB: THREE.Texture) => {
+    for (const [key, tex] of [['col', col], ['nrm', nrm], ['nrmB', nrmB]] as const) {
+      tiles[key].tex.dispose();
+      tiles[key].tex = tex;
+      for (const n of tiles[key].nodes) n.value = tex;
+    }
+  };
   const setMaps = (hero?: THREE.Texture, full?: THREE.Texture, heroMask?: THREE.Texture, fullMask?: THREE.Texture) => {
     if (hero) { heroNode.value.dispose(); heroNode.value = hero; }
     if (full) { fullNode.value.dispose(); fullNode.value = full; }
     if (heroMask) { heroMaskNode.value.dispose(); heroMaskNode.value = heroMask; }
     if (fullMask) { fullMaskNode.value.dispose(); fullMaskNode.value = fullMask; }
   };
-  return { material: mat, nodes, setMaps };
+  return { material: mat, nodes, setMaps, setTiles };
 }

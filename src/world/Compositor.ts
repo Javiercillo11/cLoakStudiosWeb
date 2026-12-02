@@ -8,6 +8,7 @@ import { sstep } from '../core/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { env, hazeColor, skyColor } from './Atmosphere';
+import { OBSERVER, RAYLEIGH } from './SkyModel';
 import type { Clouds } from './Clouds';
 
 type N = any;
@@ -31,7 +32,11 @@ export class Compositor {
     /** Punto blanco del etalonaje: AgX nunca llega a 1, así que el blanco de la nieve se estira hasta aquí. */
     white: uniform(0.915),
     /** Contraste del etalonaje (potencia sobre la imagen ya en pantalla). */
-    contrast: uniform(1.12),
+    contrast: uniform(1.06),
+    /** Saturación del etalonaje: naturalista pero contenida. */
+    saturation: uniform(0.82),
+    /** Peso de la dispersión de Rayleigh en la perspectiva aérea (1 = aire real). */
+    rayleigh: uniform(1.6),
     vignette: uniform(0.16),
     seed: uniform(0),
     /** 0 normal · 1 solo nubes · 2 transmitancia · 3 profundidad */
@@ -76,8 +81,11 @@ export class Compositor {
       const dy = rd.y.mul(dist);
       const k = abs(dy).lessThan(1.0).select(float(1.0), float(1.0).sub(exp(dy.div(hScale).negate())).div(dy.div(hScale)));
       const optical = env.haze.mul(dist).mul(exp(camY.div(hScale).negate())).mul(k).mul(2.4);
-      const fogT = exp(optical.negate());
-      const aerial = mix(hazeColor(), scene, fogT);
+      // Rayleigh (azul, por canal) más la bruma de Mie (gris): lo lejano pierde contraste y vira al color del cielo
+      const kR = abs(dy).lessThan(1.0).select(float(1.0), float(1.0).sub(exp(dy.div(8000.0).negate())).div(dy.div(8000.0)));
+      const tauR = vec3(RAYLEIGH[0], RAYLEIGH[1], RAYLEIGH[2]).mul(dist).mul(exp(camY.add(OBSERVER - 1000).div(-8000.0))).mul(kR).mul(u.rayleigh);
+      const fogT = exp(tauR.add(optical).negate());
+      const aerial = mix(hazeColor(rd), scene, fogT);
       // en el cielo se suma lo que la escena dibuja sin profundidad (estrellas)
       const col = isSky.select(skyColor(rd).add(scene), aerial).toVar();
 
@@ -98,7 +106,8 @@ export class Compositor {
       }
       const cloud = acc.div(max(wsum, 1e-9));
       const sunLight = env.keyColor.mul(env.keyIntensity).mul(0.5);
-      const ambLight = env.ambientColor.mul(env.ambientIntensity).mul(mix(env.horizon, env.zenith, 0.6)).mul(0.7);
+      // dentro de la nube la luz del cielo y la que sube de la nieve llegan de todas partes
+      const ambLight = env.skyIrr.add(env.groundBounce.mul(0.6)).mul(0.62);
       const cloudCol = sunLight.mul(cloud.r).add(ambLight.mul(cloud.g));
       col.assign(col.mul(cloud.a).add(cloudCol));
 
@@ -111,7 +120,7 @@ export class Compositor {
       // velo tras el texto: un jirón de bruma en la esquina garantiza el contraste de la frase
       const vd = uvN.sub(u.hudVeilCenter).mul(vec2(1.9, 4.2));
       const veil = sstep(1.0, 0.0, dot(vd, vd)).mul(u.hudVeil);
-      col.assign(mix(col, mix(hazeColor(), env.fogColor, 0.5), veil.mul(0.62)));
+      col.assign(mix(col, mix(hazeColor(rd), env.fogColor, 0.5), veil.mul(0.62)));
 
       const view = u.view;
       col.assign(view.equal(1.0).select(vec3(cloud.r, cloud.g, cloud.a), col));
@@ -146,7 +155,11 @@ export class Compositor {
       const knee = float(0.9);
       const soft = knee.add(float(1.0).sub(knee).mul(lv.sub(knee).div(float(1.0).sub(knee)).tanh()));
       const leveled = mix(lv, soft, sstep(knee.sub(0.001), knee, lv));
-      const display = pow(max(leveled, vec3(0.0)), vec3(u.contrast)).toVar();
+      const graded = pow(max(leveled, vec3(0.0)), vec3(u.contrast));
+      // saturación contenida y un leve reparto frío/cálido: sombras hacia el azul, altas luces templadas
+      const luma = dot(graded, vec3(0.2126, 0.7152, 0.0722));
+      const sat = mix(vec3(luma), graded, u.saturation);
+      const display = sat.mul(mix(vec3(0.97, 1.0, 1.045), vec3(1.02, 1.0, 0.975), sstep(0.15, 0.8, luma))).toVar();
 
       // HUD: el texto entra antes de la viñeta y el grano para integrarse en la imagen
       display.assign(mix(display, u.hudColor, hudNode.sample(uvN).a));

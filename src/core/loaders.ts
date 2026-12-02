@@ -41,3 +41,14 @@ export async function loadGeometry(path: string): Promise<THREE.BufferGeometry> 
   g.computeBoundingSphere();
   return g;
 }
+
+/** Textura de material en mosaico (KTX2): albedo en sRGB o datos lineales, con repetición. */
+export async function loadTile(path: string, srgb: boolean): Promise<THREE.Texture> {
+  const tex = await ktx2!.loadAsync(asset(path));
+  tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.anisotropy = 8;
+  return tex;
+}

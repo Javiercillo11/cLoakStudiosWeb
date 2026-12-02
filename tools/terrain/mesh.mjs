@@ -144,12 +144,13 @@ function wallOffset(grid, size, span, v) {
 
 function write(name, tris, grid, size, span, yOffset = 0, walls = false) {
   const remap = new Int32Array(size * size).fill(-1);
-  const pos = [], idx = new Uint32Array(tris.length);
+  const pos = [], flat = [], idx = new Uint32Array(tris.length);
   for (let i = 0; i < tris.length; i++) {
     const v = tris[i];
     if (remap[v] < 0) {
       remap[v] = pos.length / 3;
       const [ox, oz] = walls ? wallOffset(grid, size, span, v) : [0, 0];
+      flat.push(((v % size) / (size - 1) - 0.5) * span, (Math.floor(v / size) / (size - 1) - 0.5) * span);
       pos.push(((v % size) / (size - 1) - 0.5) * span + ox, grid[v] + yOffset, (Math.floor(v / size) / (size - 1) - 0.5) * span + oz);
     }
     idx[i] = remap[v];
@@ -158,8 +159,9 @@ function write(name, tris, grid, size, span, yOffset = 0, walls = false) {
   // Se comprueba triángulo a triángulo en lugar de suponer el orden que da la triangulación.
   let flipped = 0;
   for (let i = 0; i < idx.length; i += 3) {
-    const a = idx[i] * 3, b = idx[i + 1] * 3, c = idx[i + 2] * 3;
-    const ny = (pos[b + 2] - pos[a + 2]) * (pos[c] - pos[a]) - (pos[b] - pos[a]) * (pos[c + 2] - pos[a + 2]);
+    // con las posiciones en planta, sin el relieve de pared: un extraplomo mira hacia abajo y su cara es correcta
+    const a = idx[i] * 2, b = idx[i + 1] * 2, c = idx[i + 2] * 2;
+    const ny = (flat[b + 1] - flat[a + 1]) * (flat[c] - flat[a]) - (flat[b] - flat[a]) * (flat[c + 1] - flat[a + 1]);
     if (ny < 0) { const t = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t; flipped++; }
   }
   if (flipped) console.log(`  ${flipped} triángulos reorientados hacia arriba`);

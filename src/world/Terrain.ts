@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { uniform } from 'three/tsl';
 import { asset } from '../core/assets';
 
 export interface TerrainMeta {
@@ -20,6 +21,10 @@ export class Terrain {
   readonly cell: number;
   /** Altura en metros como textura RedFormat/HalfFloat con filtrado lineal. */
   readonly texture: THREE.DataTexture;
+  /** Altura de la zona central (10 km) a 1024²: celdas de ~10 m para las sombras proyectadas. Llega en la etapa B. */
+  readonly heroTexture: THREE.DataTexture;
+  /** 1 cuando `heroTexture` ya tiene datos. */
+  readonly heroReady = uniform(0);
 
   private constructor(readonly meta: TerrainMeta, readonly heights: Float32Array) {
     this.half = meta.extent / 2;
@@ -31,6 +36,21 @@ export class Terrain {
     tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
     tex.needsUpdate = true;
     this.texture = tex;
+    const hero = new THREE.DataTexture(new Uint16Array(1024 * 1024), 1024, 1024, THREE.RedFormat, THREE.HalfFloatType);
+    hero.minFilter = hero.magFilter = THREE.LinearFilter;
+    hero.wrapS = hero.wrapT = THREE.ClampToEdgeWrapping;
+    hero.needsUpdate = true;
+    this.heroTexture = hero;
+  }
+
+  /** Descarga la altura fina de la zona central y la sube a la GPU. */
+  async loadHero() {
+    const buf: ArrayBuffer = await fetch(asset('terrain/hero1024.bin')).then((r) => r.arrayBuffer());
+    const raw = new Uint16Array(buf);
+    const data = this.heroTexture.image.data as Uint16Array;
+    for (let i = 0; i < raw.length; i++) data[i] = THREE.DataUtils.toHalfFloat((raw[i] / 65535) * this.meta.maxHeight);
+    this.heroTexture.needsUpdate = true;
+    this.heroReady.value = 1;
   }
 
   static async load(): Promise<Terrain> {

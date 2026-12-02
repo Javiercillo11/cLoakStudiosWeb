@@ -7,7 +7,7 @@ import { Input } from './core/Input';
 import { params } from './core/params';
 import { Progress } from './core/Progress';
 import { AdaptiveScale, PROFILES, guessTier } from './core/Quality';
-import { initLoaders, loadDataMap, loadGeometry } from './core/loaders';
+import { initLoaders, loadDataMap, loadGeometry, loadTile } from './core/loaders';
 import { createRenderer } from './core/Renderer';
 import { CloudProbe } from './data/CloudProbe';
 import { Hover } from './data/Hover';
@@ -28,7 +28,7 @@ import { altitude, fogOverride, loopLogo, smoothstep, stationState } from './wor
 import { Wind } from './audio/Wind';
 import { createMountainMaterial } from './world/Mountain';
 import { loadNoise } from './world/Noise';
-import { sunVisibility } from './world/Shadows';
+import { TerrainShadow, sunVisibility } from './world/Shadows';
 import { SpiralPath, type Pose } from './world/SpiralPath';
 import { Terrain } from './world/Terrain';
 
@@ -59,7 +59,7 @@ async function boot() {
 
   // ── Etapa A: lo mínimo para entrar. El primer plano es niebla: bastan la malla ligera y mapas de 512² ──
   // barra de progreso: cada recurso cargado y cada plano precompilado cuenta un paso
-  const STEPS = 9 + 8 + 4;
+  const STEPS = 9 + 8 + 5;
   let done = 0;
   const step = () => { ui.progress = Math.min(1, ++done / STEPS); };
   const track = <T>(p: Promise<T>) => p.then((v) => { step(); return v; });
@@ -71,6 +71,8 @@ async function boot() {
   ]);
   // El altímetro y las frases se pintan ahora en HTML (nítidos a cualquier resolución); el HUD de WebGL queda apagado.
   hud.visible = false;
+  const terrainShadow = new TerrainShadow(terrain, quality.tier === 'low' ? 512 : 1024, quality.shadowSteps);
+  terrainShadow.every = quality.tier === 'high' ? 2 : 4;
   const hole = new HoleField();
   const clouds = new Clouds(terrain, quality, noise, hole);
   clouds.shadowEvery = quality.cloudShadowEvery;
@@ -82,7 +84,7 @@ async function boot() {
   scene.background = new THREE.Color(0x000000);
   const camera = new THREE.PerspectiveCamera(48, 1, 2, 90000);
 
-  const mountainMat = createMountainMaterial(terrain, noise, heroMaps, fullMaps, heroMasks, fullMasks, { texture: forestMask(terrain), span: FOREST_SPAN });
+  const mountainMat = createMountainMaterial(terrain, noise, heroMaps, fullMaps, heroMasks, fullMasks, { texture: forestMask(terrain), span: FOREST_SPAN }, quality.tier !== 'low');
   const mat = mountainMat.material;
   const mountain = new THREE.Mesh(geoLow, mat);
   const around = new THREE.Mesh(geoAround, mat);
@@ -98,7 +100,7 @@ async function boot() {
   // el rebote del suelo nevado es blanco pero más débil que el cielo: las caras en sombra caen a gris perla
   const hemi = new THREE.HemisphereLight(0xffffff, 0xb9c1cc, 1);
   // la luz principal lleva la sombra del relieve y de las nubes en su propio color
-  (sun as unknown as { colorNode: unknown }).colorNode = env.keyColor.mul(env.keyIntensity).mul(sunVisibility(terrain, clouds.shadowTarget.texture, quality.shadowSteps));
+  (sun as unknown as { colorNode: unknown }).colorNode = env.keyColor.mul(env.keyIntensity).mul(sunVisibility(terrainShadow, clouds.shadowTarget.texture));
   scene.add(sun, sun.target, hemi);
 
   const day = new DayCycle();
@@ -176,6 +178,7 @@ async function boot() {
     clouds.update(p, time);
     if (params.noclouds) for (const b of clouds.layerB) b.x = 0;
     clouds.setMotion(progress.velocity);
+    terrainShadow.update(renderer, day.keyDir);
     compositor.u.exposure.value = day.exposure * api.exposureScale;
 
     path.pose(p, pose);
@@ -190,8 +193,10 @@ async function boot() {
     sun.position.copy(day.keyDir).multiplyScalar(1000);
     sun.color.copy(day.keyColor);
     sun.intensity = day.keyIntensity;
-    hemi.intensity = day.ambientIntensity * 0.82;
-    hemi.color.copy(day.ambientColor);
+    // ambiente: el cielo desde arriba y el rebote de la nieve desde abajo
+    hemi.intensity = 1;
+    hemi.color.copy(day.skyIrradiance);
+    hemi.groundColor.copy(day.groundBounce);
 
     // hueco en el mar de nubes: sigue al cursor (o al dedo) y se cierra solo con el viento
     const w = clouds.u.wind.value;
@@ -325,6 +330,14 @@ async function boot() {
       renderer.initTexture(m);
       await nextFrame();
       if (hero) mountainMat.setMaps(undefined, undefined, m); else mountainMat.setMaps(undefined, undefined, undefined, m);
+    }
+    step();
+    {
+      const [col, nrm, nrmB] = await Promise.all([loadTile('textures/rock_a_col.ktx2', true), loadTile('textures/rock_a_nrm.ktx2', false), loadTile('textures/rock_b_nrm.ktx2', false)]);
+      for (const t of [col, nrm, nrmB]) renderer.initTexture(t);
+      await nextFrame();
+      mountainMat.setTiles(col, nrm, nrmB);
+      if (quality.tier !== 'low') await terrain.loadHero();
     }
     step();
     api.stage = 'b';
