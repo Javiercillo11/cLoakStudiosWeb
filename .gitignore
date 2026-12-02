@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+.DS_Store
+*.blend1
+.playwright-mcp/
+assets-src/**/*.blend1
+shots/
+assets-src/terrain/*.f32
+# intermedios regenerables con `npm run terrain` (mapas de 16 bits, mapas horneados y mallas sin comprimir)
+assets-src/terrain/
+assets-src/meshes/

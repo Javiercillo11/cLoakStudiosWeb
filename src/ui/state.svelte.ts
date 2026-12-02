@@ -1,0 +1,44 @@
+import type { Telemetry } from '../data/Telemetry';
+
+export interface Card {
+  /** posición del punto señalado, en píxeles CSS */
+  x: number;
+  y: number;
+  title: string;
+  lines: [string, string][];
+  note?: string;
+}
+
+/** Estado compartido entre el motor 3D y la interfaz. El motor lo escribe a ~12 Hz; Svelte solo pinta. */
+export const ui = $state({
+  ready: false,
+  /** progreso de la carga, 0–1 */
+  progress: 0,
+  /** la portada de carga ya se ha fundido */
+  gateGone: false,
+  entered: false,
+  /** capa de datos visible (botón «Datos») */
+  data: true,
+  /** texto claro sobre escena oscura (noche del valle) */
+  light: false,
+  p: 0,
+  tel: null as Telemetry | null,
+  card: null as Card | null,
+  /** opacidad del bloque de contacto del plano 7 */
+  contact: 0,
+  compact: false,
+  /** «Bienvenido» y la flecha: opacidad (solo al llegar, antes del primer scroll) */
+  welcome: 0,
+  /** frase de la estación: índice (−1 = ninguna), letras visibles (0–1) y opacidad */
+  phrase: -1,
+  reveal: 0,
+  phraseOpacity: 0,
+  /** altímetro, ya formateado */
+  altitude: '',
+  /** opacidad del logo en la niebla del bucle */
+  logo: 0,
+  /** sonido silenciado (se recuerda entre visitas) */
+  muted: (() => { try { return localStorage.getItem('espiral:silencio') === '1'; } catch { return false; } })(),
+  backend: '',
+  error: '',
+});

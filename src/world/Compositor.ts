@@ -1,0 +1,195 @@
+// @ts-nocheck — TSL: los tipos de @types/three no cubren las cadenas de nodos; la lógica tipada vive fuera de los shaders.
+import * as THREE from 'three/webgpu';
+import {
+  Fn, dot, exp, float, fract, getViewPosition, length, max, mix, normalize, renderOutput, screenCoordinate, sin,
+  texture, textureSize, uniform, uv, vec2, vec3, vec4, floor, abs, pow, convertToTexture,
+} from 'three/tsl';
+import { sstep } from '../core/tsl';
+import { bloom } from 'three/addons/tsl/display/BloomNode.js';
+import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
+import { env, hazeColor, skyColor } from './Atmosphere';
+import type { Clouds } from './Clouds';
+
+type N = any;
+
+/**
+ * Compositor final a resolución completa:
+ * escena + cielo → perspectiva aérea → nubes (reescalado con profundidad) → niebla del bucle → exposición →
+ * AgX → viñeta y grano. Todo en un solo pase para que el coste sea fijo.
+ */
+export class Compositor {
+  readonly pipeline: THREE.RenderPipeline;
+  readonly sceneTarget: THREE.RenderTarget;
+  private cloudNode: N;
+  bloomNode: N;
+  readonly u = {
+    projInv: uniform(new THREE.Matrix4()),
+    camWorld: uniform(new THREE.Matrix4()),
+    camPos: uniform(new THREE.Vector3()),
+    exposure: uniform(1),
+    grain: uniform(0.03),
+    /** Punto blanco del etalonaje: AgX nunca llega a 1, así que el blanco de la nieve se estira hasta aquí. */
+    white: uniform(0.915),
+    /** Contraste del etalonaje (potencia sobre la imagen ya en pantalla). */
+    contrast: uniform(1.12),
+    vignette: uniform(0.16),
+    seed: uniform(0),
+    /** 0 normal · 1 solo nubes · 2 transmitancia · 3 profundidad */
+    view: uniform(0),
+    /** Color del texto del HUD: tinta de día, nieve de noche. */
+    hudColor: uniform(new THREE.Color(0x252a32)),
+    /** Velo de bruma tras la frase (0–1) y su centro en uv. */
+    hudVeil: uniform(0),
+    hudVeilCenter: uniform(new THREE.Vector2(0.14, 0.86)),
+    /** Posición del sol en pantalla (uv) y su fuerza como destello de lente (0 si está fuera o es de noche). */
+    sunUv: uniform(new THREE.Vector2(0.5, 0.5)),
+    flare: uniform(0),
+    aspect: uniform(1),
+  };
+
+  constructor(private renderer: THREE.WebGPURenderer, private clouds: Clouds, hudTexture: THREE.Texture) {
+    this.sceneTarget = new THREE.RenderTarget(4, 4, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: true, samples: 0 });
+    this.sceneTarget.depthTexture = new THREE.DepthTexture(4, 4);
+    this.sceneTarget.depthTexture.type = THREE.FloatType;
+    this.sceneTarget.texture.minFilter = this.sceneTarget.texture.magFilter = THREE.LinearFilter;
+
+    const u = this.u;
+    const sceneNode = texture(this.sceneTarget.texture);
+    const depthNode = texture(this.sceneTarget.depthTexture);
+    this.cloudNode = texture(clouds.texture);
+    const cloudNode = this.cloudNode;
+    const hudNode = texture(hudTexture);
+
+    const hdr = Fn(() => {
+      const uvN = uv();
+      const depth = depthNode.sample(uvN).r;
+      const viewPos = getViewPosition(uvN, depth, u.projInv);
+      const isSky = depth.greaterThanEqual(0.999999);
+      const dist = isSky.select(float(60000.0), length(viewPos));
+      const rd = normalize(u.camWorld.mul(vec4(normalize(viewPos), 0.0)).xyz);
+
+      // escena con perspectiva aérea: lo lejano se funde con el cielo y pierde contraste
+      const scene = sceneNode.sample(uvN).rgb;
+      const camY = u.camPos.y;
+      // bruma más densa abajo: integral analítica de una atmósfera exponencial
+      const hScale = float(1800.0);
+      const dy = rd.y.mul(dist);
+      const k = abs(dy).lessThan(1.0).select(float(1.0), float(1.0).sub(exp(dy.div(hScale).negate())).div(dy.div(hScale)));
+      const optical = env.haze.mul(dist).mul(exp(camY.div(hScale).negate())).mul(k).mul(2.4);
+      const fogT = exp(optical.negate());
+      const aerial = mix(hazeColor(), scene, fogT);
+      // en el cielo se suma lo que la escena dibuja sin profundidad (estrellas)
+      const col = isSky.select(skyColor(rd).add(scene), aerial).toVar();
+
+      // nubes: 4 muestras vecinas del pase reducido, ponderadas por parecido de profundidad
+      const size = vec2(textureSize(cloudNode));
+      const px = uvN.mul(size).sub(0.5);
+      const base = floor(px.add(0.5)), f = px.sub(base); // texel más cercano y desplazamiento en [-0,5, 0,5]
+      const acc = vec4(0.0).toVar(), wsum = float(0.0).toVar();
+      const refDist = isSky.select(float(60000.0), length(viewPos));
+      // 3×3 con pesos de tienda: además de reescalar, promedia el ruido residual del jitter
+      for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+        const c = cloudNode.sample(base.add(vec2(ox + 0.5, oy + 0.5)).div(size));
+        const bw = max(float(1.5).sub(abs(f.x.sub(ox))), 0.0).mul(max(float(1.5).sub(abs(f.y.sub(oy))), 0.0));
+        const dw = float(1.0).div(abs(c.b.sub(refDist)).div(refDist.mul(0.04).add(1.0)).add(1.0).pow(4.0));
+        // suelo de peso: si ninguna muestra coincide en profundidad (árbol fino ante fondo lejano) se usa el promedio
+        const w = bw.mul(dw.add(0.002));
+        acc.addAssign(c.mul(w)); wsum.addAssign(w);
+      }
+      const cloud = acc.div(max(wsum, 1e-9));
+      const sunLight = env.keyColor.mul(env.keyIntensity).mul(0.5);
+      const ambLight = env.ambientColor.mul(env.ambientIntensity).mul(mix(env.horizon, env.zenith, 0.6)).mul(0.7);
+      const cloudCol = sunLight.mul(cloud.r).add(ambLight.mul(cloud.g));
+      col.assign(col.mul(cloud.a).add(cloudCol));
+
+      // niebla del bucle: cubre la imagen por completo en p = 0 y p = 1
+      const ov = env.fogOverride;
+      const near = float(1.0).sub(exp(dist.mul(ov.mul(ov)).mul(-0.012)));
+      const cover = max(near.mul(sstep(0.0, 0.25, ov)), sstep(0.55, 1.0, ov));
+      col.assign(mix(col, env.fogColor, cover));
+
+      // velo tras el texto: un jirón de bruma en la esquina garantiza el contraste de la frase
+      const vd = uvN.sub(u.hudVeilCenter).mul(vec2(1.9, 4.2));
+      const veil = sstep(1.0, 0.0, dot(vd, vd)).mul(u.hudVeil);
+      col.assign(mix(col, mix(hazeColor(), env.fogColor, 0.5), veil.mul(0.62)));
+
+      const view = u.view;
+      col.assign(view.equal(1.0).select(vec3(cloud.r, cloud.g, cloud.a), col));
+      col.assign(view.equal(2.0).select(vec3(cloud.a), col));
+      col.assign(view.equal(3.0).select(vec3(dist.div(20000.0)), col));
+
+      // destello de lente muy discreto al alba: un par de reflejos fantasma sobre el eje sol–centro
+      const sunVis = cloudNode.sample(u.sunUv).a.mul(depthNode.sample(u.sunUv).r.greaterThanEqual(0.999999).select(1.0, 0.0)).mul(u.flare);
+      const axis = vec2(0.5).sub(u.sunUv);
+      const ghost = (k: number, size: number, gain: number) => {
+        const dv = uvN.sub(u.sunUv.add(axis.mul(k))).mul(vec2(u.aspect, 1.0));
+        return sstep(size, size * 0.55, length(dv)).mul(sstep(size * 0.2, size * 0.8, length(dv)).mul(0.6).add(0.4)).mul(gain);
+      };
+      const flare = ghost(1.45, 0.05, 0.05).add(ghost(1.9, 0.11, 0.028)).add(ghost(0.62, 0.022, 0.06));
+      col.addAssign(env.keyColor.mul(flare).mul(sunVis));
+      return vec4(col, 1.0);
+    });
+
+    // el compuesto HDR se guarda en una textura: de ahí salen el bloom y la imagen final
+    const hdrTex = convertToTexture(hdr());
+    // bloom solo en lo que supera con mucho a la nieve: disco solar, luces del pueblo y destellos
+    this.bloomNode = bloom(hdrTex, 0.42, 0.55, 3.4);
+
+    const main = Fn(() => {
+      const uvN = uv();
+      const col = hdrTex.sample(uvN).rgb.add(this.bloomNode.rgb);
+
+      // exposición + AgX + sRGB
+      const agx = renderOutput(vec4(col.mul(u.exposure), 1.0), THREE.AgXToneMapping, THREE.SRGBColorSpace).rgb;
+      // etalonaje Arctic White: niveles hasta el blanco con hombro suave (sin recorte duro) y algo de contraste
+      const lv = agx.div(u.white);
+      const knee = float(0.9);
+      const soft = knee.add(float(1.0).sub(knee).mul(lv.sub(knee).div(float(1.0).sub(knee)).tanh()));
+      const leveled = mix(lv, soft, sstep(knee.sub(0.001), knee, lv));
+      const display = pow(max(leveled, vec3(0.0)), vec3(u.contrast)).toVar();
+
+      // HUD: el texto entra antes de la viñeta y el grano para integrarse en la imagen
+      display.assign(mix(display, u.hudColor, hudNode.sample(uvN).a));
+
+      return vec4(display, 1.0);
+    });
+
+    // antialiasing sobre la imagen ya en pantalla; la viñeta y el grano van después para que no los suavice
+    const aa = fxaa(convertToTexture(main()));
+    const finish = Fn(() => {
+      const uvN = uv();
+      const display = aa.rgb.toVar();
+      // viñeta ligera
+      const c = uvN.sub(0.5);
+      display.mulAssign(float(1.0).sub(dot(c, c).mul(u.vignette).mul(2.0)));
+      // grano de película sutil, en espacio de pantalla
+      const n = fract(sin(dot(screenCoordinate.xy.add(u.seed.mul(vec2(37.0, 17.0))), vec2(12.9898, 78.233))).mul(43758.5453));
+      const n2 = fract(sin(dot(screenCoordinate.xy.add(u.seed.mul(vec2(11.0, 53.0))), vec2(39.3468, 11.135))).mul(24634.6345));
+      // en las escenas oscuras el mismo grano pesa más: se atenúa de noche
+      display.addAssign(n.add(n2).sub(1.0).mul(u.grain).mul(mix(float(0.55), float(1.0), env.day)));
+      return vec4(display, 1.0);
+    });
+
+    this.pipeline = new THREE.RenderPipeline(renderer);
+    this.pipeline.outputColorTransform = false;
+    this.pipeline.outputNode = finish();
+  }
+
+  setSize(w: number, h: number) {
+    this.sceneTarget.setSize(w, h);
+  }
+
+  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, frame: number) {
+    const r = this.renderer, u = this.u;
+    u.projInv.value.copy(camera.projectionMatrixInverse);
+    u.camWorld.value.copy(camera.matrixWorld);
+    u.camPos.value.setFromMatrixPosition(camera.matrixWorld);
+    u.seed.value = frame % 251;
+    r.setRenderTarget(this.sceneTarget);
+    r.render(scene, camera);
+    r.setRenderTarget(null);
+    this.clouds.render(r, camera, this.sceneTarget.depthTexture!);
+    this.cloudNode.value = this.clouds.texture;
+    this.pipeline.render();
+  }
+}
