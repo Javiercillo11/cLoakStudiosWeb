@@ -20,7 +20,7 @@ const CORE = [/^index\.html$/, /^assets\/index-[^/]+\.(js|css)$/, /^assets\/[^/]
 const STAGE_A = [...CORE, /mountain_lod2\.glb$/, /around\.glb$/, /hero_maps_512\.ktx2$/, /full_maps_512\.ktx2$/, /_masks_512\.ktx2$/];
 const BIG = /shape128\.bin$/, SMALL = /shape64\.bin$/;
 // etapa B: texturas de roca y, salvo en móvil, la altura fina para las sombras
-const ROCK = /^assets\/textures\/rock_.*\.ktx2$/, HERO_H = /hero1024\.bin$/;
+const ROCK = /^assets\/textures\/(rock|snow)_.*\.ktx2$/, HERO_H = /hero1024\.bin$/;
 // el viento se descarga tras pulsar «Entrar»: cuenta en el total (un formato: Opus, o AAC en Safari)
 const AUDIO = /^assets\/audio\/.*\.ogg$/;
 const profiles = {

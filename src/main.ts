@@ -350,11 +350,11 @@ async function boot() {
     }
     step();
     {
-      const [col, nrm, nrmB] = await Promise.all([loadTile('textures/rock_a_col.ktx2', true), loadTile('textures/rock_a_nrm.ktx2', false), loadTile('textures/rock_b_nrm.ktx2', false)]);
-      for (const t of [col, nrm, nrmB]) t.anisotropy = params.aniso ?? 4;
-      for (const t of [col, nrm, nrmB]) renderer.initTexture(t);
+      const [col, nrm, nrmB, snowT] = await Promise.all([loadTile('textures/rock_a_col.ktx2', true), loadTile('textures/rock_a_nrm.ktx2', false), loadTile('textures/rock_b_nrm.ktx2', false), loadTile('textures/snow_ab.ktx2', false)]);
+      for (const t of [col, nrm, nrmB, snowT]) t.anisotropy = params.aniso ?? 4;
+      for (const t of [col, nrm, nrmB, snowT]) renderer.initTexture(t);
       await nextFrame();
-      mountainMat.setTiles(col, nrm, nrmB);
+      mountainMat.setTiles(col, nrm, nrmB, snowT);
       if (quality.tier !== 'low') await terrain.loadHero();
     }
     // con los mapas definitivos y la altura fina ya cargados, se hornea el material a su resolución final

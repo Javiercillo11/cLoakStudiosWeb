@@ -80,8 +80,9 @@ export class DayCycle {
       // Arctic White: sol neutro, ambiente blanco y rebote gris perla, como antes del rediseño
       this.keyColor.setRGB(1, 1, 1);
       this.keyIntensity = sunUp * (0.55 + 0.45 * smoothstep(0, 22, elDeg)) * 3.7;
-      this.skyIrradiance.setRGB(0.82, 0.82, 0.82);
-      this.groundBounce.setRGB(0.4, 0.44, 0.5);
+      // relleno contenido: con más ambiente la nieve se va al blanco y pierde el modelado
+      this.skyIrradiance.setRGB(0.6, 0.6, 0.6);
+      this.groundBounce.setRGB(0.3, 0.33, 0.37);
     }
     this.ambientIntensity = 1;
     this.ambientColor.copy(this.skyIrradiance);
