@@ -4,7 +4,7 @@
 //   rock_a_col   RGB = albedo (sRGB) · A = altura            marble_cliff_05     BasisLZ
 //   rock_a_nrm   RG = normal · B = rugosidad                 marble_cliff_05     UASTC + RDO
 //   rock_b_nrm   RG = normal · B = altura                    aerial_rocks_02     UASTC + RDO
-//   snow_ab      RG = normal de ventisqueros · BA = normal de costra de viento   Snow003 + Snow008A (ambientCG)   UASTC + RDO
+//   snow_ab      (512², normales suaves) RG = normal de ventisqueros · BA = normal de costra de viento   Snow003 + Snow008A (ambientCG)   UASTC + RDO
 // Necesita ffmpeg y el binario `ktx` (igual que tools/assets/build.mjs). Uso: node tools/assets/textures.mjs
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
@@ -74,7 +74,7 @@ packNormal(await source(A, 'nor'), await source(A, 'rough'), join(SRC, 'rock_a_n
 packNormal(await source(B, 'nor'), await source(B, 'disp'), join(SRC, 'rock_b_nrm.png'), 1024);
 // nieve: dos normales en una sola textura (el material de la montaña va justo de texturas por shader)
 ff(['-i', await ambient('Snow003', 'NormalGL'), '-i', await ambient('Snow008A', 'NormalGL'), '-filter_complex',
-  '[0]scale=1024:1024,format=gbrp,extractplanes=r+g[ar][ag];[1]scale=1024:1024,format=gbrp,extractplanes=r+g[br][bg];[ar][ag][br][bg]mergeplanes=0x10200030:gbrap', '-frames:v', '1', join(SRC, 'snow_ab.png')]);
+  '[0]scale=512:512,format=gbrp,extractplanes=r+g[ar][ag];[1]scale=512:512,format=gbrp,extractplanes=r+g[br][bg];[ar][ag][br][bg]mergeplanes=0x10200030:gbrap', '-frames:v', '1', join(SRC, 'snow_ab.png')]);
 encode('rock_a_col', true, true);
 encode('rock_a_nrm', false, false);
 encode('rock_b_nrm', false, false);
