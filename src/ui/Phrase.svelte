@@ -25,7 +25,7 @@
     text-shadow: 0 0 26px rgba(242, 244, 246, 0.9), 0 0 12px rgba(242, 244, 246, 0.95), 0 0 5px rgba(242, 244, 246, 0.95), 0 0 2px rgba(242, 244, 246, 0.9);
   }
   .phrase { margin: 0; font-weight: 400; font-size: clamp(13px, 1.35vw, 17px); letter-spacing: 0.2em; text-transform: uppercase; line-height: 1.7; }
-  /* mismo color que la frase: con el tono atenuado se perdía sobre la roca y la nieve */
-  .service { margin: 10px 0 0; font-weight: 500; font-size: clamp(11px, 1.05vw, 13px); letter-spacing: 0.14em; }
+  /* igual que las etiquetas de la telemetría (TEMP, PRESIÓN…): mayúsculas pequeñas, espaciadas y atenuadas */
+  .service { margin: 10px 0 0; font-weight: 400; font-size: 9.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); }
   span { white-space: pre-wrap; }
 </style>
