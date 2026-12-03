@@ -3,6 +3,8 @@
   import { ui } from './state.svelte';
 
   // Portada de carga: el logo y una barra de progreso. Cuando todo está listo se funde sola.
+  // Sustituye a la portada estática de index.html (#boot-gate), que tiene la misma maqueta: el relevo no se nota.
+  $effect(() => { document.getElementById('boot-gate')?.remove(); });
   $effect(() => {
     if (!ui.ready) return;
     const t = setTimeout(() => (ui.gateGone = true), 1900);
