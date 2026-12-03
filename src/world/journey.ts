@@ -103,12 +103,12 @@ export const shotAt = (p: number) => { const q = wrap01(p); return SHOTS.find((s
 
 export interface Station { shot: number; from: number; to: number; phrase: string; service: string }
 export const STATIONS: readonly Station[] = [
-  { shot: 2, from: 0.08, to: 0.2, phrase: 'Todo empieza viendo el conjunto.', service: 'Estrategia y concepto' },
-  { shot: 3, from: 0.2, to: 0.4, phrase: 'Damos forma a lo invisible.', service: 'Diseño UX/UI' },
-  { shot: 4, from: 0.4, to: 0.55, phrase: 'Código sólido, hecho a mano.', service: 'Desarrollo a medida' },
-  { shot: 5, from: 0.55, to: 0.68, phrase: 'Experiencias que se recorren, no se leen.', service: 'Webs inmersivas 3D' },
-  { shot: 6, from: 0.68, to: 0.8, phrase: 'Rápida, encontrable, accesible.', service: 'Rendimiento, SEO y accesibilidad' },
-  { shot: 7, from: 0.8, to: 0.92, phrase: 'Seguimos aquí cuando acaba el camino.', service: 'Mantenimiento y soporte' },
+  { shot: 2, from: 0.08, to: 0.2, phrase: 'Primero, encontrar el rumbo.', service: 'Estrategia y dirección' },
+  { shot: 3, from: 0.2, to: 0.4, phrase: 'Después, imaginar lo imposible.', service: 'Diseño UX/UI' },
+  { shot: 4, from: 0.4, to: 0.55, phrase: 'Cada paso cuenta. Cada línea también.', service: 'Desarrollo a medida' },
+  { shot: 5, from: 0.55, to: 0.68, phrase: 'No diseñamos páginas. Diseñamos territorios.', service: 'Experiencias inmersivas 3D' },
+  { shot: 6, from: 0.68, to: 0.8, phrase: 'Llegar lejos también exige precisión.', service: 'Rendimiento, SEO y accesibilidad' },
+  { shot: 7, from: 0.8, to: 0.92, phrase: 'Las mejores expediciones no terminan aquí.', service: 'Mantenimiento y soporte' },
 ];
 
 /**
