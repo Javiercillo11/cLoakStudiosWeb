@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { asset } from './assets';
+import { asset, retry } from './assets';
 
 let ktx2: KTX2Loader | null = null;
 let gltf: GLTFLoader | null = null;
@@ -15,7 +15,7 @@ export function initLoaders(renderer: THREE.WebGPURenderer) {
 
 /** Mapa de datos (normal, oclusión, curvatura) en KTX2: lineal, con mipmaps propios. */
 export async function loadDataMap(path: string): Promise<THREE.Texture> {
-  const tex = await ktx2!.loadAsync(asset(path));
+  const tex = await retry(() => ktx2!.loadAsync(asset(path)));
   tex.colorSpace = THREE.NoColorSpace;
   tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
@@ -26,7 +26,7 @@ export async function loadDataMap(path: string): Promise<THREE.Texture> {
 
 /** Geometría de una malla glTF comprimida con meshopt (solo posiciones); calcula las normales de vértice. */
 export async function loadGeometry(path: string): Promise<THREE.BufferGeometry> {
-  const file = await gltf!.loadAsync(asset(path));
+  const file = await retry(() => gltf!.loadAsync(asset(path)));
   let found: THREE.Mesh | null = null;
   file.scene.updateMatrixWorld(true);
   file.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh && !found) found = o as THREE.Mesh; });
@@ -44,7 +44,7 @@ export async function loadGeometry(path: string): Promise<THREE.BufferGeometry> 
 
 /** Textura de material en mosaico (KTX2): albedo en sRGB o datos lineales, con repetición. */
 export async function loadTile(path: string, srgb: boolean): Promise<THREE.Texture> {
-  const tex = await ktx2!.loadAsync(asset(path));
+  const tex = await retry(() => ktx2!.loadAsync(asset(path)));
   tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.minFilter = THREE.LinearMipmapLinearFilter;

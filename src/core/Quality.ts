@@ -43,8 +43,10 @@ export interface QualityProfile {
 export const PROFILES: Record<Tier, QualityProfile> = {
   high: { tier: 'high', dpr: 2, supersample: 1.3, cloudScale: 0.25, cloudSteps: [20, 56, 24], lightSteps: 4, cloudDetail: true, godRays: 12, shadowSteps: 96, cloudShadowEvery: 2, trees: 140000, lod: 0, heroMaps: 2048, fullMaps: 2048, heroMasks: 2048, bloom: true, rockDetail: true, bakeSize: 4096, maxPixels: 2.6 },
   medium: { tier: 'medium', dpr: 1.5, supersample: 1.25, cloudScale: 0.25, cloudSteps: [14, 40, 16], lightSteps: 3, cloudDetail: true, godRays: 8, shadowSteps: 72, cloudShadowEvery: 3, trees: 70000, lod: 1, heroMaps: 2048, fullMaps: 1024, heroMasks: 1024, bloom: true, rockDetail: true, bakeSize: 2048, maxPixels: 2.1 },
-  // móvil de gama media: nubes a 1/8 y con menos pasos, sin sombras de nube animadas, bosque reducido
-  low: { tier: 'low', dpr: 1, supersample: 1, cloudScale: 0.125, cloudSteps: [10, 28, 12], lightSteps: 2, cloudDetail: false, godRays: 0, shadowSteps: 48, cloudShadowEvery: 0, trees: 24000, lod: 2, heroMaps: 2048, fullMaps: 1024, heroMasks: 1024, bloom: true, rockDetail: false, bakeSize: 2048, maxPixels: 1.3 },
+  // móvil de gama media: nubes a 1/8 y con menos pasos, sin sombras de nube animadas, bosque reducido.
+  // La resolución sigue a la pantalla hasta 2× (a 1× un móvil de 3× se ve pixelado); el tope de píxeles y la
+  // resolución adaptativa contienen el coste.
+  low: { tier: 'low', dpr: 2, supersample: 1, cloudScale: 0.125, cloudSteps: [10, 28, 12], lightSteps: 2, cloudDetail: false, godRays: 0, shadowSteps: 48, cloudShadowEvery: 0, trees: 24000, lod: 2, heroMaps: 2048, fullMaps: 1024, heroMasks: 1024, bloom: true, rockDetail: false, bakeSize: 2048, maxPixels: 0.85 },
 };
 
 /** Estimación inicial por dispositivo; la medición real del plano 1 la corrige después. */

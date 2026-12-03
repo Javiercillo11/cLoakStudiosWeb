@@ -26,6 +26,8 @@ import { Village } from './world/Village';
 import { HoleField } from './world/HoleField';
 import { altitude, fogOverride, loopLogo, smoothstep, stationState } from './world/journey';
 import { Wind } from './audio/Wind';
+import { shouldTrack, trackView, viewPath } from './lib/analytics/track-view';
+import { supabaseTarget } from './lib/contact/submit';
 import { createMountainMaterial } from './world/Mountain';
 import { loadNoise } from './world/Noise';
 import { TerrainShadow, sunVisibility } from './world/Shadows';
@@ -33,6 +35,15 @@ import { SpiralPath, type Pose } from './world/SpiralPath';
 import { Terrain } from './world/Terrain';
 
 const LOOK_DEG = 3;
+
+// Contador de visitas de la app de gestión (rpc/track_view): una llamada por página vista, sin cookies ni
+// identificadores. No cuenta en desarrollo, en navegadores automatizados ni a quien pide no ser rastreado.
+{
+  const target = supabaseTarget(import.meta.env.PUBLIC_SUPABASE_URL, import.meta.env.PUBLIC_SUPABASE_ANON_KEY);
+  if (target && shouldTrack({ dev: import.meta.env.DEV, webdriver: navigator.webdriver, doNotTrack: navigator.doNotTrack })) {
+    void trackView(target, viewPath(location.pathname, import.meta.env.BASE_URL));
+  }
+}
 
 const STATIC = document.documentElement.classList.contains('static');
 const BOOT_T0 = performance.now();

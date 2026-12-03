@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, dot, exp, float, fract, getViewPosition, length, max, mix, normalize, renderOutput, screenCoordinate, sin,
-  texture, textureSize, uniform, uv, vec2, vec3, vec4, floor, abs, pow, convertToTexture,
+  texture, textureSize, uniform, uv, vec2, vec3, vec4, floor, abs, pow, clamp, convertToTexture,
 } from 'three/tsl';
 import { sstep } from '../core/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -101,7 +101,7 @@ export class Compositor {
       const refDist = isSky.select(float(60000.0), length(viewPos));
       // 3×3 con pesos de tienda: además de reescalar, promedia el ruido residual del jitter
       for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
-        const c = cloudNode.sample(base.add(vec2(ox + 0.5, oy + 0.5)).div(size));
+        const c = clamp(cloudNode.sample(base.add(vec2(ox + 0.5, oy + 0.5)).div(size)), vec4(0.0), vec4(64.0, 64.0, 60000.0, 1.0));
         const bw = max(float(1.5).sub(abs(f.x.sub(ox))), 0.0).mul(max(float(1.5).sub(abs(f.y.sub(oy))), 0.0));
         const dw = float(1.0).div(abs(c.b.sub(refDist)).div(refDist.mul(0.04).add(1.0)).add(1.0).pow(4.0));
         // suelo de peso: si ninguna muestra coincide en profundidad (árbol fino ante fondo lejano) se usa el promedio

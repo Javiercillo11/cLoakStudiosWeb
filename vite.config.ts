@@ -17,6 +17,13 @@ const dec = (v: number, d = 1) => v.toFixed(d).replace('.', ',').replace('-', '�
 function staticContent(): Plugin {
   return {
     name: 'espiral-static-content',
+    // En desarrollo, las páginas legales de /public se sirven también por su carpeta (como hará GitHub Pages).
+    configureServer(server) {
+      server.middlewares.use((req, _res, next) => {
+        if (req.url && /^\/(privacidad|aviso-legal)\/?(\?.*)?$/.test(req.url)) req.url = req.url.replace(/\/?(\?.*)?$/, '/index.html');
+        next();
+      });
+    },
     transformIndexHtml(html) {
       const rows = STATIONS.map((s) => {
         const p = (s.from + s.to) / 2, t = telemetry(p), shot = SHOTS.find((x) => x.id === s.shot)!;
@@ -39,6 +46,7 @@ function staticContent(): Plugin {
         <h2 id="st-contacto">Contacto</h2>
         <p><a href="mailto:${EMAIL}">${EMAIL}</a></p>
         <p>${CONTACT_PROMPT}</p>
+        <p><a href="${BASE}privacidad/">Política de privacidad</a> · <a href="${BASE}aviso-legal/">Aviso legal</a></p>
       </section>
       <section aria-labelledby="st-datos">
         <h2 id="st-datos">Datos del descenso</h2>
@@ -63,6 +71,8 @@ function staticContent(): Plugin {
 // BASE_PATH permite servir bajo una subruta (GitHub Pages), igual que el sitio principal.
 export default defineConfig({
   base: BASE,
+  // PUBLIC_*: claves públicas del formulario (Supabase y Web3Forms), las mismas variables que usaba la web anterior
+  envPrefix: ['VITE_', 'PUBLIC_'],
   plugins: [svelte(), staticContent()],
   build: { target: 'es2022', chunkSizeWarningLimit: 1600 },
   server: { host: true },

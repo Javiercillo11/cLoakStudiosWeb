@@ -305,7 +305,9 @@ export class Clouds {
         const delta = fraction.sub(0.72);
         sunAcc.addAssign(max(delta, delta.mul(0.3)).mul(amount).mul(forward).mul(u.shafts).mul(Tn));
       }
-      const cur = vec4(sunAcc, ambAcc, 0.0, Tn);
+      // Saneado: un valor no finito (lo produce alguna GPU móvil en casos límite) se quedaría para siempre en el
+      // historial y el reescalado lo extendería a bloques de 3×3 texels que parpadean con el jitter.
+      const cur = vec4(clamp(sunAcc, 0.0, 64.0), clamp(ambAcc, 0.0, 64.0), 0.0, clamp(Tn, 0.0, 1.0));
 
       // reproyección temporal: se busca en el fotograma anterior el punto medio de la nube
       const tRep = wSum.greaterThan(1e-4).select(tSum.div(max(wSum, 1e-4)), min(sceneDist, 30000.0));
@@ -314,7 +316,7 @@ export class Clouds {
       const ndc = clip.xy.div(max(clip.w, 1e-4));
       const uvPrev = vec2(ndc.x.mul(0.5).add(0.5), ndc.y.mul(-0.5).add(0.5));
       const inside = uvPrev.x.greaterThan(0.0).and(uvPrev.x.lessThan(1.0)).and(uvPrev.y.greaterThan(0.0)).and(uvPrev.y.lessThan(1.0)).and(clip.w.greaterThan(0.0));
-      const hist = this.historyNode.sample(uvPrev);
+      const hist = clamp(this.historyNode.sample(uvPrev), vec4(0.0), vec4(64.0, 64.0, 60000.0, 1.0));
       // si la escena tapa de repente (o deja de tapar) la nube, el historial no vale
       const distJump = hist.b.sub(min(sceneDist, 60000.0)).abs().div(min(sceneDist, 60000.0).add(1.0));
       const valid = inside.select(float(1.0), float(0.0)).mul(u.historyValid).mul(sstep(0.12, 0.04, distJump)); // estricto: en el contorno de la roca el historial interpolado mezcla roca y cielo y deja un fantasma gris
