@@ -238,7 +238,7 @@ export function createMountainMaterial(terrain: Terrain, noise: NoiseSet, heroMa
   const rockCol = mix(vec3(rockLum), rockTex, C.a).mul(C.rgb).mul(mix(float(1.0), float(0.6), rim));
   // blanco levemente frío. El tono horneado (hondonadas y canales más grises) se abre para que el manto no se
   // vaya entero al blanco con luz de frente: ahí la forma solo se lee por el tono.
-  const snowCol = vec3(0.93, 0.955, 0.99).mul(mix(float(0.66), float(0.93), sstep(0.8, 0.93, A.g)));
+  const snowCol = vec3(0.93, 0.955, 0.99).mul(mix(float(0.74), float(0.93), clamp(A.g.sub(0.8).div(0.13), 0.0, 1.0)));
   const iceCol = vec3(0.5, 0.67, 0.76).mul(0.64); // hielo de glaciar: azul verdoso apagado
   const ground = mix(snowCol, vec3(0.3, 0.32, 0.34), B.a.mul(0.62));
   mat.colorNode = mix(rockCol, mix(ground, iceCol, ice), snow);
