@@ -7,6 +7,7 @@
   import LoopLogo from './LoopLogo.svelte';
   import Welcome from './Welcome.svelte';
   import Phrase from './Phrase.svelte';
+  import Form from './Form.svelte';
 
   function toggleSound() {
     ui.muted = !ui.muted;
@@ -36,6 +37,9 @@
       <p class="altimeter" aria-hidden="true">{ui.altitude}</p>
     {/if}
     <Contact />
+    {#if ui.formT > 0.001}
+      <Form />
+    {/if}
     <p class="credit">Relieve de la cima: swissALTI3D © swisstopo</p>
     <button class="toggle sound" type="button" aria-pressed={!ui.muted} onclick={toggleSound}>
       <span class="dot" class:off={ui.muted}></span>Sonido

@@ -176,6 +176,8 @@ async function boot() {
   (window as unknown as { __espiral: typeof api }).__espiral = api;
 
   let forcedP: number | null = null;
+  // formulario de contacto: avance de la transición (lineal) y si el scroll está retenido
+  let formRaw = 0, formLocked = false;
   function tick(now: number) {
     debugHooks?.begin();
     const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
@@ -183,6 +185,11 @@ async function boot() {
     // resolución adaptativa: solo con el bucle real, no en verificación ni al precompilar
     if (!params.manual && forcedP === null && document.visibilityState === 'visible' && adaptive.sample(now - last)) resize();
     last = now;
+    // Formulario: mientras está abierto el recorrido se detiene y la cámara se retira a una vista panorámica.
+    if (ui.form !== formLocked) { formLocked = ui.form; if (formLocked) progress.lenis?.stop(); else progress.lenis?.start(); }
+    formRaw = Math.min(1, Math.max(0, formRaw + (ui.form ? dt : -dt) / 2.6));
+    const ft = formRaw * formRaw * formRaw * (formRaw * (formRaw * 6 - 15) + 10);
+    if (ui.formT !== ft) ui.formT = ft;
     progress.update(now, dt);
     input.update(dt);
     const p = forcedP ?? progress.value;
@@ -195,11 +202,21 @@ async function boot() {
     if (params.noclouds) for (const b of clouds.layerB) b.x = 0;
     clouds.setMotion(progress.velocity);
     terrainShadow.update(renderer, day.keyDir);
-    compositor.u.exposure.value = day.exposure * api.exposureScale;
+    // en el formulario la imagen se oscurece un poco y gana bruma: otro punto del recorrido, el mismo mundo
+    compositor.u.exposure.value = day.exposure * api.exposureScale * (1 - 0.2 * ft);
+    env.haze.value *= 1 + 1.8 * ft;
 
     path.pose(p, pose);
     if (params.cam) { camera.position.set(params.cam[0], params.cam[1], params.cam[2]); target.set(params.cam[3], params.cam[4], params.cam[5]); } else { camera.position.set(pose.x, pose.y, pose.z); target.set(pose.tx, pose.ty, pose.tz); }
+    if (ft > 0 && !params.cam) {
+      // vista panorámica: más lejos y más alta, con un cuarto de giro suave; la montaña entera, de fuera
+      const ang = Math.atan2(pose.z, pose.x) + 0.4 * ft, R = 6900, Y = 1650;
+      camera.position.set(pose.x + (Math.cos(ang) * R - pose.x) * ft, pose.y + (Y - pose.y) * ft, pose.z + (Math.sin(ang) * R - pose.z) * ft);
+      target.set(pose.tx * (1 - ft), pose.ty + (1350 - pose.ty) * ft, pose.tz * (1 - ft));
+    }
     camera.lookAt(target);
+    // con el panel a la derecha la montaña se va al tercio izquierdo (en pantallas estrechas el panel va encima)
+    if (ft > 0 && innerWidth > 760) camera.rotateY(-0.17 * ft);
     // la mirada del cursor se suma como rotación local: girar la cabeza, no moverse
     camera.rotateY((-input.lookX * LOOK_DEG * Math.PI) / 180);
     camera.rotateX((-input.lookY * LOOK_DEG * 0.7 * Math.PI) / 180);
@@ -257,7 +274,7 @@ async function boot() {
     const station = stationState(p);
     ui.phrase = params.nohud ? -1 : station.index;
     ui.reveal = station.reveal;
-    ui.phraseOpacity = station.opacity;
+    ui.phraseOpacity = station.opacity * (1 - ft);
     const altText = formatAltitude(h);
     if (ui.altitude !== altText) ui.altitude = altText;
 
@@ -269,7 +286,7 @@ async function boot() {
       ui.light = light > 0.5;
       ui.tel = telemetry(p, progress.velocity, camera.position.x, camera.position.z);
       const st = stationState(p);
-      ui.contact = st.index === 5 ? st.opacity * smoothstep(0.6, 1, st.reveal) : 0;
+      ui.contact = (st.index === 5 ? st.opacity * smoothstep(0.6, 1, st.reveal) : 0) * (1 - Math.min(1, formRaw * 3));
     }
     frame++;
     api.frames = frame;

@@ -27,6 +27,9 @@ export const ui = $state({
   /** opacidad del bloque de contacto del plano 7 */
   contact: 0,
   compact: false,
+  /** formulario de contacto: abierto (lo pide la interfaz) y avance de la transición 0–1 (lo escribe el motor) */
+  form: false,
+  formT: 0,
   /** «Bienvenido» y la flecha: opacidad (solo al llegar, antes del primer scroll) */
   welcome: 0,
   /** frase de la estación: índice (−1 = ninguna), letras visibles (0–1) y opacidad */

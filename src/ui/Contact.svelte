@@ -19,8 +19,9 @@
 </script>
 
 <div class="contact" style="opacity:{ui.contact}" inert={ui.contact < 0.5}>
-  <a href="mailto:{SITE.email}" onclick={copy}>{SITE.email}</a>
-  <a class="talk" href="mailto:{SITE.email}" onclick={copy} aria-live="polite">{copied ? 'Copiado' : CONTACT_PROMPT}</a>
+  <a href="mailto:{SITE.email}" onclick={copy} aria-live="polite">{copied ? 'Copiado' : SITE.email}</a>
+  <!-- abre el formulario: la cámara se retira a una vista panorámica y el panel entra -->
+  <button class="talk" type="button" onclick={() => (ui.form = true)}>{CONTACT_PROMPT}</button>
 </div>
 
 <style>
@@ -31,7 +32,7 @@
   a { pointer-events: auto; color: inherit; text-decoration: none; border-bottom: 1px solid var(--line); padding: 12px 0 3px; transition: border-color 0.3s; }
   a:hover, a:focus-visible { border-color: currentColor; }
   a:focus-visible { outline: 1px solid currentColor; outline-offset: 5px; }
-  .talk { color: inherit; border: 1px solid var(--line); padding: 10px 18px; text-transform: uppercase; letter-spacing: 0.14em; transition: background 0.3s, border-color 0.3s; }
+  .talk { pointer-events: auto; font: inherit; background: none; cursor: pointer; min-height: 44px; color: inherit; border: 1px solid var(--line); padding: 10px 18px; text-transform: uppercase; letter-spacing: 0.14em; transition: background 0.3s, border-color 0.3s; }
   .talk:hover, .talk:focus-visible { background: var(--line); border-color: currentColor; }
   @media (max-width: 640px) { .contact { gap: 4px 16px; top: calc(50% + 44px); } }
 </style>
