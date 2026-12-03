@@ -33,7 +33,7 @@ function staticContent(): Plugin {
       const body = `
       <header>
         <p class="brand">cLoak <span>Studios</span></p>
-        <h1>Espiral</h1>
+        <h1>Páginas web a medida</h1>
         <p class="lead">Un proyecto web es un descenso: de la visión de conjunto, en la cumbre, al detalle que se pisa cada día, en el valle. Lo acompañamos entero y, cuando termina, volvemos a empezar.</p>
       </header>
       <section aria-labelledby="st-camino">

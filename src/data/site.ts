@@ -3,6 +3,6 @@ export const SITE = {
   name: 'cLoak Studios',
   domain: 'cloakstudios.app',
   email: 'cloakstudiosapp@gmail.com',
-  title: 'cLoak Studios',
-  description: 'Un descenso en espiral alrededor de una montaña, de la cumbre al valle: así acompaña cLoak Studios un proyecto web.',
+  title: 'cLoak Studios | Diseño y desarrollo de páginas web a medida',
+  description: 'cLoak Studios diseña y desarrolla páginas web a medida: estrategia, diseño UX/UI, desarrollo, experiencias 3D inmersivas, SEO, accesibilidad y mantenimiento.',
 } as const;

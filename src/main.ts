@@ -50,6 +50,10 @@ const STATIC = document.documentElement.classList.contains('static');
 const BOOT_T0 = performance.now();
 const progressHolder: { start?: () => void; input?: Input } = {};
 const wind = new Wind();
+// Durante la experiencia 3D el contenido real está oculto a la vista: sus enlaces salen del orden del tabulador
+// para que el foco del teclado nunca caiga en algo invisible (los lectores de pantalla los siguen leyendo).
+const hiddenLinks = STATIC ? [] : [...document.querySelectorAll<HTMLElement>('#static a')];
+for (const a of hiddenLinks) a.tabIndex = -1;
 if (!STATIC) {
   mount(App, { target: document.getElementById('app')! });
   // Sin botón de entrada, el audio (y la inclinación en móvil) se activan con el primer gesto del visitante:
@@ -412,6 +416,7 @@ if (!STATIC) boot().catch((e) => {
   console.error(e);
   // sin GPU utilizable: se muestra la versión estática con el mismo contenido
   document.documentElement.classList.add('static');
+  for (const a of hiddenLinks) a.removeAttribute('tabindex');
   ui.error = 'No se ha podido iniciar la experiencia 3D en este navegador.';
   document.documentElement.dataset.error = String(e?.message ?? e);
 });
