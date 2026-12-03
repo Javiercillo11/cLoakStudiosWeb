@@ -16,3 +16,6 @@ assets-src/meshes/
 # capturas y vídeos de referencia (no se versionan)
 media/
 assets-src/textures/
+
+# caché de Astro (rama cloakstudios-static)
+.astro/
