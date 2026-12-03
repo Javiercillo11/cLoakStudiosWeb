@@ -1,18 +1,18 @@
-# build
-dist/
-.astro/
-
-# dependencies
 node_modules/
-
-# env (nunca subir valores reales)
+dist/
 .env
 .env.*
 !.env.example
-
-# logs / os
-npm-debug.log*
 .DS_Store
-
-# copias de seguridad de Blender
 *.blend1
+.playwright-mcp/
+assets-src/**/*.blend1
+shots/
+assets-src/terrain/*.f32
+# intermedios regenerables con `npm run terrain` (mapas de 16 bits, mapas horneados y mallas sin comprimir)
+assets-src/terrain/
+assets-src/meshes/
+
+# capturas y vídeos de referencia (no se versionan)
+media/
+assets-src/textures/
