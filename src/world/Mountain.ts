@@ -89,7 +89,7 @@ export function createMountainMaterial(terrain: Terrain, noise: NoiseSet, heroMa
     const cover = max(snowDepth.add(nMid.sub(0.5).mul(0.1)).add(nFine.sub(0.5).mul(0.06)).add(sstep(0.3, 0.7, curv).mul(-0.03)), ledge.mul(0.17).add(0.07).mul(sstep(0.0, 0.05, ledge)));
     const snow = sstep(0.07, 0.24, cover);
     // hielo: lenguas de glaciar y caras altas barridas por el viento
-    const iceZone = sstep(1500.0, 2300.0, wp.y).mul(sstep(0.86, 0.62, slope)).mul(sstep(0.52, 0.66, nBig.mul(0.6).add(nMid.mul(0.4)))).mul(0.85);
+    const iceZone = sstep(1500.0, 2300.0, wp.y).mul(sstep(0.9, 0.5, slope)).mul(sstep(0.46, 0.76, nBig.mul(0.6).add(nMid.mul(0.4)))).mul(0.85);
     const ice = iceZone.mul(snow);
 
     // microrrelieve. Estratos: bandas de espesor irregular que siguen el buzamiento, sin líneas regulares
@@ -229,7 +229,7 @@ export function createMountainMaterial(terrain: Terrain, noise: NoiseSet, heroMa
   const sA = tri('snow', 260, 0.21), sB = detail ? tri('snow', 64, 0.63) : null;
   let snowGrad: any = triNormal(sA, 1.5);
   if (sB) snowGrad = snowGrad.add(triNormal(sB, 1.1, 'ba'));
-  const nW = normalize(n0.add(rockGrad.mul(rock).mul(0.85)).add(snowGrad.mul(snow).mul(ice.oneMinus()))).toVar();
+  const nW = normalize(n0.add(rockGrad.mul(rock).mul(0.85)).add(snowGrad.mul(snow).mul(ice.mul(0.4).oneMinus()))).toVar();
 
   // albedo: colores reales, contenidos
   const rockLum = dot(rockTex, vec3(0.3, 0.5, 0.2));
@@ -239,9 +239,11 @@ export function createMountainMaterial(terrain: Terrain, noise: NoiseSet, heroMa
   // blanco levemente frío. El tono horneado (hondonadas y canales más grises) se abre para que el manto no se
   // vaya entero al blanco con luz de frente: ahí la forma solo se lee por el tono.
   const snowCol = vec3(0.93, 0.955, 0.99).mul(mix(float(0.74), float(0.93), clamp(A.g.sub(0.8).div(0.13), 0.0, 1.0)));
-  const iceCol = vec3(0.5, 0.67, 0.76).mul(0.64); // hielo de glaciar: azul verdoso apagado
+  // hielo vivo: nieve vieja y dura, algo más oscura y azulada que el manto, con su mismo tono y relieve. No es un
+  // parche de otro material: en una imagen casi monocroma un gris plano se lee como un defecto.
+  const iceCol = vec3(0.7, 0.8, 0.86).mul(snowCol.g);
   const ground = mix(snowCol, vec3(0.3, 0.32, 0.34), B.a.mul(0.62));
-  mat.colorNode = mix(rockCol, mix(ground, iceCol, ice), snow);
+  mat.colorNode = mix(rockCol, mix(ground, iceCol, ice.mul(0.7)), snow);
   mat.roughnessNode = mix(mix(float(0.6), float(0.97), nA1.mix.b), B.b, snow);
   mat.normalNode = transformNormalToView(nW);
   // la roca en sombra no debe quedar plana: las cavidades de la textura reciben menos luz ambiente
@@ -265,8 +267,13 @@ export function createMountainMaterial(terrain: Terrain, noise: NoiseSet, heroMa
   const H = normalize(V.add(L));
   const glint = sstep(0.985, 1.0, rnd).mul(pow(max(dot(nW, H), 0.0), 60.0)).mul(near.mul(near)).mul(6.0).mul(sstep(1.1, 0.35, length(fwidth(wp))));
   const sparkle = env.keyColor.mul(env.keyIntensity).mul(glint).mul(snow).mul(max(dot(nW, L), 0.0));
+  // Nieve en sombra: no es un gris plano. Recibe la luz del cielo y la que rebota de las laderas soleadas de
+  // enfrente, que llega desde el lado contrario al sol y modela el relieve del manto.
+  const fillDir = normalize(vec3(L.x.negate(), 0.4, L.z.negate()));
+  const shade = sstep(0.25, -0.05, dot(n0, L));
+  const snowFill = env.skyIrr.mul(snowCol).mul(snow).mul(shade).mul(ao).mul(max(dot(nW, fillDir), 0.0).mul(0.34).add(0.06));
   const dbg = Number(new URLSearchParams(location.search).get('m') ?? 0);
-  if (dbg !== 1) mat.emissiveNode = iceSpec.add(sss).add(sparkle);
+  if (dbg !== 1) mat.emissiveNode = iceSpec.add(sss).add(sparkle).add(snowFill);
   if (dbg === 2) mat.normalNode = transformNormalToView(n0);
   if (dbg === 3) { mat.normalNode = null; mat.colorNode = vec3(0.8); mat.roughnessNode = float(0.9); mat.aoNode = null; mat.emissiveNode = null; }
 

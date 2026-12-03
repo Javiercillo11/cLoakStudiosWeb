@@ -1,6 +1,6 @@
 // @ts-nocheck — TSL
 import * as THREE from 'three/webgpu';
-import { Fn, If, Loop, clamp, float, int, max, min, mix, positionWorld, pow, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, If, Loop, clamp, dot, float, int, max, min, mix, normalWorld, positionWorld, pow, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { sstep } from '../core/tsl';
 import { env } from './Atmosphere';
 import { CLOUD_SHADOW_SPAN, HIGH_BASE, HIGH_TOP, SEA_BASE, SEA_TOP } from './Clouds';
@@ -114,7 +114,11 @@ export function sunVisibility(shadow: TerrainShadow, cloudShadow: THREE.Texture)
   return Fn(() => {
     const L = env.keyDir;
     const wp = positionWorld;
-    const vis = shadow.visibility(wp, 2.5);
+    // Terminador geométrico: una ladera de espaldas al sol está en sombra aunque el mapa (celdas de 10 m) dude y
+    // aunque el relieve fino del material tenga facetas hacia la luz; sin esto quedan manchas de sol rectangulares
+    // dentro de la sombra. Solo por encima del bosque: los árboles y el pueblo no tienen normales de ladera.
+    const back = mix(float(1.0), sstep(-0.02, 0.16, dot(normalWorld, L)), sstep(1000.0, 1200.0, wp.y));
+    const vis = shadow.visibility(wp, 2.5).mul(back);
 
     // nubes: punto donde el rayo hacia la luz cruza cada capa
     const ly = max(L.y, 0.12);
