@@ -317,7 +317,7 @@ export class Clouds {
       const hist = this.historyNode.sample(uvPrev);
       // si la escena tapa de repente (o deja de tapar) la nube, el historial no vale
       const distJump = hist.b.sub(min(sceneDist, 60000.0)).abs().div(min(sceneDist, 60000.0).add(1.0));
-      const valid = inside.select(float(1.0), float(0.0)).mul(u.historyValid).mul(sstep(0.6, 0.15, distJump));
+      const valid = inside.select(float(1.0), float(0.0)).mul(u.historyValid).mul(sstep(0.12, 0.04, distJump)); // estricto: en el contorno de la roca el historial interpolado mezcla roca y cielo y deja un fantasma gris
       const a = mix(float(1.0), u.blend, valid);
       const out = mix(hist, cur, a);
       // depuración (?view=reproj): r = historial válido, g = dentro de pantalla, a = salto de distancia

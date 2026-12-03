@@ -105,8 +105,11 @@ export class Compositor {
         const bw = max(float(1.5).sub(abs(f.x.sub(ox))), 0.0).mul(max(float(1.5).sub(abs(f.y.sub(oy))), 0.0));
         const dw = float(1.0).div(abs(c.b.sub(refDist)).div(refDist.mul(0.04).add(1.0)).add(1.0).pow(4.0));
         // suelo de peso: si ninguna muestra coincide en profundidad (árbol fino ante fondo lejano) se usa el promedio
-        // una nube opaca tapa lo que hay detrás: ahí los saltos de profundidad de la escena no deben romper el filtrado
-        const w = bw.mul(mix(float(1.0), dw, sstep(0.05, 0.6, c.a)).add(0.002));
+        // una nube opaca tapa lo que hay detrás: ahí los saltos de profundidad de la escena no deben romper el filtrado.
+        // Pero solo si la muestra no ve más lejos que este píxel: si ve más lejos, su nube puede estar detrás de la
+        // roca (la cima contra el mar de nubes) y mezclarla deja un halo de bloques en el contorno.
+        const deeper = sstep(1.05, 1.25, c.b.div(refDist));
+        const w = bw.mul(mix(float(1.0), dw, max(sstep(0.05, 0.6, c.a), deeper)).add(0.002));
         acc.addAssign(c.mul(w)); wsum.addAssign(w);
       }
       const cloud = acc.div(max(wsum, 1e-9));
