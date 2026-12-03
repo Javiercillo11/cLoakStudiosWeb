@@ -5,7 +5,7 @@ import { CONTACT_PROMPT, STATIONS, SHOTS } from './src/world/journey.ts';
 
 const SITE_URL = (process.env.SITE_URL || 'https://cloakstudios.app').replace(/\/$/, '');
 const BASE = process.env.BASE_PATH || '/';
-const EMAIL = 'fjsanchezv2001@gmail.com';
+const EMAIL = 'cloakstudiosapp@gmail.com';
 
 const meters = (m: number) => { const v = Math.round(m / 10) * 10; return (v >= 1000 ? `${Math.floor(v / 1000)}.${String(v % 1000).padStart(3, '0')}` : String(v)) + ' m'; };
 const dec = (v: number, d = 1) => v.toFixed(d).replace('.', ',').replace('-', '−');
