@@ -2,6 +2,8 @@
   --white: #ffffff; --snow: #f2f4f6; --ice: #dce1e7; --pearl: #c5cdd7; --neutral: #a0a5b1; --rock: #8793a3; --ink: #252a32;
   --font-sans: 'Inter Variable', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+  /* tintas del texto sobre la escena: titular, subtítulo, datos y líneas */
+  --t-title: #343a3f; --t-sub: #51575b; --t-data: #555b60; --t-line: #85898b;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--snow); color: var(--ink); font-family: var(--font-sans); }

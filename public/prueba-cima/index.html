@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Prueba · cima prerrenderizada</title>
+<style>
+  html, body { margin: 0; background: #f2f4f6; color: #252a32; font: 12px/1.5 "JetBrains Mono", ui-monospace, Consolas, monospace; }
+  /* El recorrido de scroll: su altura (fijada en el script) iguala el ritmo de la web. */
+  #track { height: 300vh; }
+  #stage { position: fixed; inset: 0; overflow: hidden; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  /* Niebla del bucle: la web arranca en blanco y la cima aparece al empezar a bajar. */
+  #fog { position: absolute; inset: 0; background: #f2f4f6; pointer-events: none; }
+  /* Capas vivas sobre la imagen fija: bruma que deriva y grano. Son baratas y evitan la sensación de foto congelada. */
+  #mist { position: absolute; inset: -20%; pointer-events: none; opacity: .35; will-change: transform;
+    background:
+      radial-gradient(60% 40% at 30% 60%, rgba(255,255,255,.20), transparent 70%),
+      radial-gradient(50% 35% at 75% 40%, rgba(255,255,255,.14), transparent 70%),
+      radial-gradient(70% 45% at 55% 85%, rgba(255,255,255,.16), transparent 70%);
+    animation: drift 46s ease-in-out infinite alternate; }
+  @keyframes drift { from { transform: translate3d(-4%, 1%, 0) scale(1); } to { transform: translate3d(5%, -2%, 0) scale(1.08); } }
+  #grain { position: absolute; inset: 0; pointer-events: none; opacity: .05; mix-blend-mode: overlay; }
+  #hud { position: fixed; left: 16px; bottom: 14px; padding: 8px 10px; background: rgba(255,255,255,.72); backdrop-filter: blur(6px); border-radius: 4px; white-space: pre; }
+  #hint { position: fixed; left: 0; right: 0; bottom: 42px; text-align: center; letter-spacing: .14em; text-transform: uppercase; transition: opacity .6s; }
+  #bar { position: fixed; left: 0; top: 0; height: 2px; width: 100%; background: #252a32; transform: scaleX(0); transform-origin: left; transition: transform .2s, opacity .4s; }
+  @media (prefers-reduced-motion: reduce) { #mist { animation: none; } }
+</style>
+</head>
+<body>
+<div id="track"></div>
+<div id="stage">
+  <canvas id="view"></canvas>
+  <div id="mist"></div>
+  <canvas id="grain"></canvas>
+  <div id="fog"></div>
+</div>
+<div id="bar"></div>
+<div id="hint">Scrollea para descubrir más</div>
+<div id="hud"></div>
+<script type="module">
+// Prueba de la opción «prerrenderizado»: el tramo de la cima como secuencia de imágenes renderizadas con trazado de
+// rayos, que avanza con el scroll. No usa three.js ni WebGPU: solo dibuja una imagen ya hecha en un lienzo.
+//
+// ?blend=1 funde fotogramas vecinos (prueba: deja dobles bordes) · ?res=1080|720 fuerza la resolución · ?hud=0 oculta el panel · ?live=0 quita bruma y grano · ?sharp=0|1 quita o fuerza
+// el paso a 4K al parar · tecla K: salta al siguiente fotograma que tiene versión 4K
+
+const q = new URLSearchParams(location.search);
+const manifest = await fetch('../assets/cima/manifest.json').then((r) => r.json());
+const dpr = Math.min(devicePixelRatio || 1, 3);
+const need = Math.max(innerWidth * dpr / (16 / 9), innerHeight * dpr); // alto de imagen que hace falta para cubrir la pantalla
+const forced = Number(q.get('res'));
+const set = manifest.sets.find((s) => s.height === forced)
+  ?? manifest.sets.slice().sort((a, b) => a.height - b.height).find((s) => s.height >= need * 0.9)
+  ?? manifest.sets.slice().sort((a, b) => b.height - a.height)[0];
+const N = manifest.frames;
+const url = (i) => `../assets/cima/${set.height}/${String(i).padStart(4, '0')}.${set.ext}`;
+
+const canvas = document.getElementById('view'), ctx = canvas.getContext('2d', { alpha: false });
+const fog = document.getElementById('fog'), hud = document.getElementById('hud'), hint = document.getElementById('hint'), bar = document.getElementById('bar');
+if (q.get('hud') === '0') hud.style.display = 'none';
+if (q.get('live') === '0') { document.getElementById('mist').style.display = 'none'; document.getElementById('grain').style.display = 'none'; }
+
+function resize() {
+  canvas.width = Math.round(innerWidth * dpr); canvas.height = Math.round(innerHeight * dpr);
+  drawn = -1;
+}
+addEventListener('resize', resize);
+
+// ── carga ────────────────────────────────────────────────────────────────────
+// Los archivos comprimidos se guardan todos en memoria (son pequeños); las imágenes ya decodificadas ocupan mucho
+// (33 MB cada una en 4K), así que solo se mantiene una ventana alrededor del fotograma actual.
+const blobs = new Array(N).fill(null);
+const bitmaps = new Map();           // índice → ImageBitmap
+const decoding = new Set();
+// Si toda la secuencia decodificada cabe en ~650 MB se guarda entera (1080p: 71 × 8 MB); si no, una ventana.
+const ALL = N * set.width * set.height * 4 < 650 * 1048576;
+const WINDOW = ALL ? N : set.height >= 2160 ? 7 : set.height >= 1440 ? 12 : 24;
+let loaded = 0, bytes = 0, decodeMs = 0, decodes = 0;
+
+// orden de descarga: primero uno de cada 16, luego de cada 8… así hay recorrido completo (a saltos) casi enseguida
+const order = [];
+for (let step = 16; step >= 1; step >>= 1) for (let i = 0; i < N; i += step) if (!order.includes(i)) order.push(i);
+async function loadAll() {
+  let next = 0;
+  const worker = async () => {
+    while (next < order.length) {
+      const i = order[next++];
+      const blob = await fetch(url(i)).then((r) => r.blob());
+      blobs[i] = blob; loaded++; bytes += blob.size;
+      bar.style.transform = `scaleX(${loaded / N})`;
+      if (loaded === N) bar.style.opacity = 0;
+      want();
+    }
+  };
+  await Promise.all(Array.from({ length: 6 }, worker));
+}
+
+async function decode(i) {
+  if (bitmaps.has(i) || decoding.has(i) || !blobs[i]) return;
+  decoding.add(i);
+  const t = performance.now();
+  try { bitmaps.set(i, await createImageBitmap(blobs[i])); } finally { decoding.delete(i); }
+  decodeMs += performance.now() - t; decodes++;
+  drawn = -1;
+}
+
+/** Decodifica la ventana alrededor del fotograma actual (más hacia donde va el scroll) y suelta lo que queda lejos. */
+function want() {
+  const c = Math.round(pos), ahead = dir >= 0 ? 1 : -1;
+  for (let k = 0; k <= WINDOW; k++) for (const i of [c + k * ahead, c - Math.ceil(k / 2) * ahead]) {
+    if (i >= 0 && i < N && decoding.size < 4) decode(i);
+  }
+  if (!ALL) for (const [i, bmp] of bitmaps) if (Math.abs(i - c) > WINDOW + 2) { bmp.close(); bitmaps.delete(i); }
+}
+
+// ── scroll ───────────────────────────────────────────────────────────────────
+let target = 0, pos = 0, dir = 1, drawn = -1, shownFrame = -1, shownSharp = false, last = performance.now(), frameMs = 0;
+const smoothstep = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+function onScroll() {
+  const max = document.documentElement.scrollHeight - innerHeight;
+  const t = max > 0 ? scrollY / max : 0;
+  dir = t * (N - 1) >= target ? 1 : -1;
+  target = t * (N - 1);
+  if (scrollY > 8) hint.style.opacity = 0;
+}
+addEventListener('scroll', onScroll, { passive: true });
+// Mismo ritmo que la web: una vuelta son 60.000 px de scroll de Lenis, que multiplica la rueda por 1,6
+// (src/core/Progress.ts). El tramo de la cima dura lo mismo aquí que allí.
+const sizeTrack = () => { document.getElementById('track').style.height = `${innerHeight + ((manifest.p1 - manifest.p0) * 60000) / 1.6}px`; onScroll(); };
+addEventListener('resize', sizeTrack);
+sizeTrack();
+
+// ── nitidez en reposo ────────────────────────────────────────────────────────
+// Mientras se hace scroll se muestra la secuencia ligera; al parar, si el fotograma tiene versión en 4K, se carga y
+// se sustituye. Así el peso grande solo se paga donde la vista descansa.
+const stills = new Map((manifest.stills ?? []).map((s) => [s.frame, s]));
+const sharpCache = new Map();
+const sharpMode = q.get('sharp');
+let restSince = performance.now(), sharpBytes = 0;
+function sharpen(i) {
+  if (sharpCache.has(i)) return;
+  sharpCache.set(i, null);
+  fetch(`../assets/cima/${stills.get(i).url}`).then((r) => r.blob()).then((b) => { sharpBytes += b.size; return createImageBitmap(b); }).then((bmp) => { sharpCache.set(i, bmp); });
+}
+addEventListener('keydown', (e) => {
+  if (e.key.toLowerCase() !== 'k' || !stills.size) return;
+  const c = Math.round(pos), list = [...stills.keys()].sort((a, b) => a - b), next = list.find((i) => i > c) ?? list[0];
+  scrollTo({ top: (next / (N - 1)) * (document.documentElement.scrollHeight - innerHeight), behavior: 'smooth' });
+});
+
+function nearest(c) {
+  if (bitmaps.has(c)) return c;
+  let best = -1, d = Infinity;
+  for (const i of bitmaps.keys()) if (Math.abs(i - c) < d) { d = Math.abs(i - c); best = i; }
+  return best;
+}
+
+function tick(now) {
+  const dt = Math.min(100, now - last); last = now;
+  frameMs += (dt - frameMs) * 0.05;
+  // suavizado exponencial: la imagen sigue al scroll con inercia, como en la web
+  pos += (target - pos) * (1 - Math.exp(-dt / 90));
+  if (Math.abs(target - pos) < 0.01) pos = target;
+  const c = Math.round(pos), i = nearest(c);
+  want();
+  if (pos !== target) restSince = now;
+  const rested = now - restSince > 250 && stills.has(c) && sharpMode !== '0' && (sharpMode === '1' || canvas.height > set.height * 1.05);
+  if (rested) sharpen(c);
+  const sharp = rested && sharpCache.get(c) ? sharpCache.get(c) : null;
+  // Entre dos fotogramas se funden los dos vecinos según la posición exacta del scroll: sin escalones.
+  const a = Math.floor(pos), b = Math.min(N - 1, a + 1), fr = pos - a;
+  const blendable = !sharp && q.get('blend') === '1' && bitmaps.has(a) && bitmaps.has(b) && fr > 0.02 && fr < 0.98;
+  const key = sharp ? `k${c}` : blendable ? `${a}+${fr.toFixed(3)}` : i;
+  if ((sharp || i >= 0) && key !== drawn) {
+    const put = (bmp, alpha) => {
+      const s = Math.max(canvas.width / bmp.width, canvas.height / bmp.height), w = bmp.width * s, h = bmp.height * s;
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(bmp, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
+    };
+    ctx.imageSmoothingQuality = 'high';
+    if (blendable) { put(bitmaps.get(a), 1); put(bitmaps.get(b), fr); }
+    else put(sharp ?? bitmaps.get(i), 1);
+    ctx.globalAlpha = 1;
+    drawn = key; shownFrame = sharp ? c : blendable ? a + fr : i; shownSharp = !!sharp;
+  }
+  // niebla del bucle, con la misma curva que la web
+  const p = manifest.p0 + (manifest.p1 - manifest.p0) * (pos / (N - 1));
+  fog.style.opacity = (1 - smoothstep(0.012, 0.05, p)).toFixed(3);
+  if (hud.style.display !== 'none') {
+    hud.textContent =
+      `fotograma ${String(c + 1).padStart(3)}/${N}  (en pantalla ${(shownFrame + 1).toFixed(1)})   p = ${p.toFixed(4)}\n` +
+      `imagen ${shownSharp ? `${stills.get(c).width}×${stills.get(c).height} (4K en reposo)` : `${set.width}×${set.height}`} ${set.ext} · pantalla ${canvas.width}×${canvas.height}\n` +
+      (stills.size ? `con versión 4K: ${[...stills.keys()].sort((a, b) => a - b).map((k) => k + 1).join(', ')} (tecla K)\n` : '') +
+      `descargado ${loaded}/${N} · ${(bytes / 1048576).toFixed(1)} MB de ${(set.bytes / 1048576).toFixed(1)}\n` +
+      `decodificar ${(decodes ? decodeMs / decodes : 0).toFixed(0)} ms/imagen · en memoria ${bitmaps.size} · ${frameMs.toFixed(1)} ms/frame`;
+  }
+  requestAnimationFrame(tick);
+}
+
+// grano: un mosaico de ruido que se desplaza cada pocos fotogramas
+{
+  const g = document.getElementById('grain'), c2 = g.getContext('2d');
+  g.width = 256; g.height = 256; g.style.imageRendering = 'pixelated';
+  const img = c2.createImageData(256, 256);
+  setInterval(() => {
+    for (let k = 0; k < img.data.length; k += 4) { const v = Math.random() * 255; img.data[k] = img.data[k + 1] = img.data[k + 2] = v; img.data[k + 3] = 255; }
+    c2.putImageData(img, 0, 0);
+  }, 90);
+}
+
+resize(); onScroll(); pos = target;
+loadAll();
+requestAnimationFrame(tick);
+// para la verificación automática
+window.__prueba = { get state() { return { pos, target, drawn, shownFrame, shownSharp, loaded, bytes, N, set, decodeAvg: decodes ? decodeMs / decodes : 0, inMemory: bitmaps.size, frameMs }; } };
+</script>
+</body>
+</html>

@@ -33,7 +33,8 @@ export const temperature = (h: number, hour: number) => valleyTemperature(hour) 
 export const CLOUD_LAYERS = {
   // la niebla del valle se pega al suelo: para la telemetría cuenta su parte densa
   fog: { base: 0, top: 140, type: 'Estrato' },
-  sea: { base: 2060, top: 2540, type: 'Estratocúmulo' },
+  // altitudes sobre el valle: las mismas capas que se atraviesan en el recorrido (journey.ts)
+  sea: { base: 2010, top: 2200, type: 'Estratocúmulo' },
   high: { base: 2880, top: 3700, type: 'Altocúmulo' },
 } as const;
 

@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "clipped-overflow-container",
+        "value": "*",
+        "files": [
+          "public/prueba-cima/index.html"
+        ],
+        "createdAt": "2026-12-03T10:43:58.382Z",
+        "reason": "Claude: el recorte es intencionado; #stage recorta una capa decorativa de bruma que sobresale un 20 %, no hay menús ni tooltips dentro"
+      }
+    ]
+  }
+}

@@ -19,3 +19,8 @@ assets-src/textures/
 
 # caché de Astro (rama cloakstudios-static)
 .astro/
+
+# fotogramas prerrenderizados (se generan con tools/prerender/pack.mjs desde media/prerender)
+public/assets/cima/
+public/assets/ladera/
+public/assets/valle/

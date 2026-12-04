@@ -72,12 +72,17 @@ export function keyed(keys: readonly (readonly [number, number])[]) {
 }
 
 // ── Altitud ──────────────────────────────────────────────────────────────────
-// Actos: I 3.000–2.600 m (0–20 %), II 2.600–2.000 (20–40 %), III 2.000–600 (40–80 %), IV 600–0 (80–100 %).
+// Actos: I 3.000–2.600 m (0–20 %), II mar de nubes y bajo su techo 2.600–1.800 (20–40 %), III laderas 1.800–600 (40–80 %), IV 600–0 (80–100 %).
 // Más lenta arriba para contemplar, más rápida en las laderas.
-// Escalón en el mar de nubes: la banda densa (≈ 2.560–2.170 m) se cruza en un 7 % del recorrido en lugar de un 13 %,
-// a unas dos veces el ritmo de las laderas, y después la cámara baja despacio por debajo del techo de nubes.
-// Así la estación del 20–40 % se pasa viendo la montaña y no dentro del blanco.
-const altitudeCurve = monotone([0, 0.08, 0.2, 0.215, 0.285, 0.4, 0.8, 0.92, 1], [3000, 2900, 2600, 2565, 2170, 2000, 600, 150, 0]);
+// El recorrido es el de main salvo en el mar de nubes, que se atraviesa de verdad (tramo 1 → 2 del prerrender):
+// mismos niveles que en Blender (tools/prerender/scene.py) y en la web (src/world/Clouds.ts): techo ≈ 2.250 m (con
+// torres hasta ≈ 2.550), base 2.060 m. La cámara entra hacia el 23,5 % y sale por la base hacia el 25,7 %; después
+// va bajo el techo, algo más baja que en main (para no rozarlo), y se reúne con main hacia el 55 %, cuando el mar ya
+// se ha abierto. Altitudes sobre el valle (la escena está ≈ 49 m más arriba).
+const altitudeCurve = monotone(
+  [0, 0.08, 0.2, 0.215, 0.235, 0.26, 0.29, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.7, 0.8, 0.92, 1],
+  [3000, 2900, 2600, 2560, 2380, 1960, 1870, 1850, 1830, 1770, 1660, 1539, 1357, 976, 600, 150, 0],
+);
 export const altitude = (p: number) => altitudeCurve(wrap01(p));
 
 // ── Espiral ──────────────────────────────────────────────────────────────────
@@ -159,14 +164,47 @@ export const sunAzimuth = (p: number) => sunAzimuthCurve(wrap01(p)) % 360;
 export const daylight = (p: number) => smoothstep(-6, 4, sunElevation(p));
 
 /**
- * Niebla total del bucle: sube en 92–100 % y baja en 0–5 %.
- * En p = 0 y p = 1 vale 1: imagen cubierta por niebla del mismo color.
+ * Tramos prerrenderizados en Blender (tools/prerender, public/assets/<tramo>): cada uno empieza y acaba con la
+ * cámara dentro de una nube, donde se cambia al siguiente sin que se note. Después del último, tiempo real.
  */
-export function fogOverride(p: number) {
+export const CHUNKS = [
+  { id: 'cima', from: 0.022, to: 0.25 },
+  // la ladera y el valle son un mismo render continuo partido en dos: entre ellos no hay nube, el cambio no se ve
+  { id: 'ladera', from: 0.25, to: 0.5 },
+  { id: 'valle', from: 0.5, to: 0.78 },
+] as const;
+
+/**
+ * Dentro de las nubes que se atraviesan entre tramos: blanco de nube (0–1). En el render, dentro de la capa la luz
+ * cae a un gris oscuro (la nube es muy gruesa); a la vista, dentro de una nube todo es blanco. Sube cuando la cámara
+ * ya está metida en la capa y baja al salir. Alturas de la cámara en la escena:
+ *   mar de nubes: entra ≈ 2.430 m (0,237), sale por la base de 2.060 m (0,257)
+ *   niebla del valle: techo ≈ 680 m, banco seguro donde acaba el último tramo (0,78); se sale en tiempo real (0,795)
+ */
+export function cloudWhite(p: number) {
+  const q = wrap01(p);
+  if (q >= 0.237 && q < 0.26) return q < 0.245 ? smoothstep(0.237, 0.245, q) : q < 0.252 ? 1 : 1 - smoothstep(0.252, 0.26, q);
+  if (q >= 0.765 && q < 0.795) return q < 0.773 ? smoothstep(0.765, 0.773, q) : q < 0.782 ? 1 : 1 - smoothstep(0.782, 0.795, q);
+  return 0;
+}
+
+/** Niebla del bucle: sube en 92–100 % y baja en 0–5 %. En p = 0 y p = 1 vale 1. */
+export function loopFog(p: number) {
   const q = wrap01(p);
   if (q >= 0.92) return smoothstep(0.92, 0.972, q);
   if (q <= 0.05) return 1 - smoothstep(0.012, 0.05, q);
   return 0;
+}
+
+let withTramos = false;
+/** Con tramos prerrenderizados, la salida de la última nube a la escena en tiempo real también es blanca. */
+export const setTramos = (on: boolean) => { withTramos = on; };
+/**
+ * Niebla total: la del bucle y, con tramos prerrenderizados, el blanco de las nubes que se atraviesan.
+ * En p = 0 y p = 1 vale 1: imagen cubierta por niebla del mismo color.
+ */
+export function fogOverride(p: number) {
+  return withTramos ? Math.max(loopFog(p), cloudWhite(p)) : loopFog(p);
 }
 
 /**

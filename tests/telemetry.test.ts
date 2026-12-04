@@ -27,7 +27,7 @@ test('cumbre por la mañana y valle por la tarde', () => {
 });
 
 test('humedad y visibilidad: 100 % y menos de 100 m dentro de nubes y niebla', () => {
-  const inSea = telemetry(0.3); // 2.313 m: dentro del mar de nubes
+  const inSea = telemetry(0.25); // ≈ 2.130 m: dentro del mar de nubes
   near(inSea.humidity, 100, 0.5);
   assert.ok(inSea.visibility < 100, `visibilidad en la nube ${inSea.visibility}`);
   const fog = telemetry(0.995);
@@ -43,7 +43,7 @@ test('la velocidad de descenso depende del visitante y cambia de signo al retroc
   const down = telemetry(0.5, 1 / 90), up = telemetry(0.5, -1 / 90);
   assert.ok(down.descentRate > 0);
   near(down.descentRate, -up.descentRate, 1e-9);
-  assert.ok(down.descentRate > 20 && down.descentRate < 60, `m/s a ritmo de 90 s por vuelta: ${down.descentRate}`);
+  assert.ok(down.descentRate > 10 && down.descentRate < 60, `m/s a ritmo de 90 s por vuelta: ${down.descentRate}`);
 });
 
 test('sin aleatoriedad: el mismo p devuelve los mismos datos y el bucle los repite', () => {

@@ -84,6 +84,21 @@ export const skyDome: (rd: N) => N = Fn(([rd]: [N]) => {
     const lum = mix(float(0.855), float(1.04), pow(max(rd.y, 0.0), 0.6));
     return vec3(mix(lum, float(0.855 * 0.86), sstep(0.0, -0.35, rd.y)));
   }
+  if (params.overcast) {
+    // Cielo cubierto: velo alto de nube. Luminancia del cielo físico en esa dirección (más claro hacia el sol y el
+    // horizonte), sin su color, y algo aplanada hacia el blanco: no se ve azul ni por los claros de las nubes.
+    const elO = asin(clamp(rd.y, -1.0, 1.0));
+    const vO = sign(elO).mul(sqrt(abs(elO).div(Math.PI / 2))).mul(0.5).add(0.5);
+    const aO = normalize(rd.xz.add(vec2(1e-5, 0.0))), bO = normalize(env.sunDir.xz.add(vec2(1e-5, 0.0)));
+    const uO = acos(clamp(dot(aO, bO), -1.0, 1.0)).div(Math.PI);
+    const tx = (x: N, n: number) => x.mul((n - 1) / n).add(0.5 / n);
+    const phys = texture3D(skyTex, vec3(tx(uO, SKY_W), tx(max(vO, 0.5), SKY_H), tx(env.skyW, SKY_D))).level(0).rgb;
+    const horizon = texture3D(skyTex, vec3(tx(uO, SKY_W), tx(float(0.52), SKY_H), tx(env.skyW, SKY_D))).level(0).rgb;
+    const lum = dot(phys, vec3(0.2126, 0.7152, 0.0722)), lumH = dot(horizon, vec3(0.2126, 0.7152, 0.0722));
+    // el cenit de un cielo cubierto es tan claro como el horizonte o más; bajo el horizonte, gris perla
+    const flat = mix(lum, max(lum, lumH).mul(1.06), 0.7);
+    return vec3(mix(flat, lumH.mul(0.86), sstep(0.0, -0.35, rd.y)));
+  }
   const el = asin(clamp(rd.y, -1.0, 1.0));
   const v = sign(el).mul(sqrt(abs(el).div(Math.PI / 2))).mul(0.5).add(0.5);
   const a = normalize(rd.xz.add(vec2(1e-5, 0.0))), b = normalize(env.sunDir.xz.add(vec2(1e-5, 0.0)));
@@ -96,7 +111,8 @@ export const skyDome: (rd: N) => N = Fn(([rd]: [N]) => {
 export const skyColor: (rd: N) => N = Fn(([rd]: [N]) => {
   const mu = max(dot(rd, env.sunDir), 0.0);
   const aureole = pow(mu, 900.0).mul(1.2).add(pow(mu, 120.0).mul(0.12));
-  const disc = sstep(0.99986, 0.99996, mu).mul(14.0);
+  // con el cielo cubierto el disco solar se ve velado, como tras una nube alta
+  const disc = sstep(0.99986, 0.99996, mu).mul(params.overcast ? 4.0 : 14.0);
   const sun = env.keyColor.mul(env.keyIntensity.mul(0.27)).mul(aureole.add(disc));
   return skyDome(rd).add(sun);
 }) as any;

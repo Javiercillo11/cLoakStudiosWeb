@@ -38,7 +38,7 @@
   .block > div { display: grid; grid-template-columns: 84px auto; align-items: baseline; }
   .tr > div { grid-template-columns: 92px 86px; }
   .block::before { content: ''; display: block; width: 28px; height: 1px; background: var(--line); margin-bottom: 7px; }
-  dt { color: var(--dim); text-transform: uppercase; letter-spacing: 0.14em; font-size: 9.5px; }
+  dt { color: var(--dim); text-transform: uppercase; letter-spacing: 0.14em; font-size: 9px; }
   dd { margin: 0; white-space: nowrap; }
   .tr dd { text-align: right; }
   i { font-style: normal; color: var(--dim); margin-left: 4px; }

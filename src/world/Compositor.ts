@@ -63,6 +63,8 @@ export class Compositor {
 
     const u = this.u;
     if (params.arctic) { u.saturation.value = 0; u.rayleigh.value = 0; u.split.value = 0; u.contrast.value = 1.12; }
+    // cielo cubierto: sin la bruma azul de Rayleigh ni el tinte frío de las sombras; el color que queda es el del sol
+    if (params.overcast) { u.rayleigh.value = 0; u.split.value = 0; u.saturation.value = 0.7; u.contrast.value = 1.1; }
     const sceneNode = texture(this.sceneTarget.texture);
     const depthNode = texture(this.sceneTarget.depthTexture);
     this.cloudNode = texture(clouds.texture);

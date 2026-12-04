@@ -11,13 +11,15 @@ import { env } from './Atmosphere';
 import { keyed, wrap01 } from './journey';
 import type { Terrain } from './Terrain';
 import type { TerrainShadow } from './Shadows';
+import { params } from '../core/params';
 
 type N = any;
 
 /** Capas de nubes: mismas fórmulas, distintos parámetros. Orden de abajo arriba. */
 export const LAYER = { FOG: 0, SEA: 1, HIGH: 2 } as const;
+// Mar de nubes: los mismos niveles que en el prerrender de Blender (tools/prerender/scene.py, SEA_FLOOR/SEA_TOP).
 export const SEA_BASE = 2060;
-export const SEA_TOP = 2540;
+export const SEA_TOP = 2250;
 export const HIGH_BASE = 2880;
 export const HIGH_TOP = 4000;
 /** Las torres de cúmulo pueden levantar el techo de una capa hasta este factor de su espesor. */
@@ -29,8 +31,13 @@ export const CLOUD_SHADOW_SPAN = 24000;
 
 // Cobertura por capa en función de p (todo es función pura del progreso).
 // El mar de nubes se deshace una vez cruzado para dejar la luz dura del mediodía; la niebla del valle aparece al caer la tarde.
+// Cerrado hasta cruzarlo; después se abre en bancos (desde el 40 %) para dejar ver el pico y la luz del mediodía.
+// La misma apertura tiene el mar de nubes del prerrender (tools/prerender/chunks.sh, --open-keys).
 const coverSea = keyed([[0, 0.9], [0.395, 0.9], [0.43, 0.52], [0.47, 0.26], [0.8, 0.26], [0.9, 0.5], [0.96, 0.9], [1, 0.9]]);
-const coverHigh = keyed([[0, 0.62], [0.1, 0.5], [0.25, 0.36], [0.6, 0.3], [0.85, 0.34], [0.95, 0.6], [1, 0.62]]);
+const coverHighClear = keyed([[0, 0.62], [0.1, 0.5], [0.25, 0.36], [0.6, 0.3], [0.85, 0.34], [0.95, 0.6], [1, 0.62]]);
+// cielo cubierto: las nubes altas cierran el cielo en todo el descenso (desde abajo se ve techo de nube, no azul)
+const coverHighOvercast = keyed([[0, 0.62], [0.1, 0.58], [0.2, 0.72], [0.4, 0.8], [0.85, 0.8], [0.95, 0.7], [1, 0.62]]);
+const coverHigh = params.overcast ? coverHighOvercast : coverHighClear;
 // masa orográfica: nube pegada a la cara de sotavento del pico. Solo cuando la cámara ya está por debajo y lejos.
 const orographic = keyed([[0, 0], [0.44, 0], [0.52, 0.85], [0.8, 1], [0.9, 0.7], [1, 0]]);
 // de día la niebla del valle son bancos sueltos; al caer la tarde se cierra

@@ -24,8 +24,8 @@
     /* halo del color del fondo: legible sobre nieve y sobre roca sin cajas ni velos */
     text-shadow: 0 0 26px rgba(242, 244, 246, 0.9), 0 0 12px rgba(242, 244, 246, 0.95), 0 0 5px rgba(242, 244, 246, 0.95), 0 0 2px rgba(242, 244, 246, 0.9);
   }
-  .phrase { margin: 0; font-weight: 400; font-size: clamp(13px, 1.35vw, 17px); letter-spacing: 0.2em; text-transform: uppercase; line-height: 1.7; }
-  /* igual que las etiquetas de la telemetría (TEMP, PRESIÓN…): mayúsculas pequeñas, espaciadas y atenuadas */
-  .service { margin: 10px 0 0; font-weight: 400; font-size: 9.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); }
+  .phrase { margin: 0; font-weight: 400; font-size: clamp(15px, 1.5vw, 19px); letter-spacing: 0.16em; text-transform: uppercase; line-height: 1.5; color: var(--t-title); }
+  /* la frase, del mismo tamaño que «Bienvenido» (Welcome.svelte); el servicio, en mayúsculas de 11–12 px */
+  .service { margin: 12px 0 0; font-weight: 400; font-size: clamp(10px, 0.72vw, 12px); letter-spacing: 0.2em; text-transform: uppercase; color: var(--t-sub); }
   span { white-space: pre-wrap; }
 </style>

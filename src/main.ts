@@ -24,7 +24,9 @@ import { createRiver } from './world/River';
 import { Stars } from './world/Stars';
 import { Village } from './world/Village';
 import { HoleField } from './world/HoleField';
-import { altitude, fogOverride, loopLogo, smoothstep, stationState } from './world/journey';
+import { altitude, fogOverride, loopLogo, setTramos, smoothstep, stationState } from './world/journey';
+import { OVERSCAN, Prerender } from './world/Prerender';
+import { SequenceView } from './world/SequenceView';
 import { Wind } from './audio/Wind';
 import { shouldTrack, trackView, viewInfo, viewPath } from './lib/analytics/track-view';
 import { supabaseTarget } from './lib/contact/submit';
@@ -89,6 +91,12 @@ async function boot() {
     track(loadDataMap('terrain/hero_maps_512.ktx2')), track(loadDataMap('terrain/full_maps_512.ktx2')),
     track(loadDataMap('terrain/hero_masks_512.ktx2')), track(loadDataMap('terrain/full_masks_512.ktx2')),
   ]);
+  // Tramos prerrenderizados (cima y ladera): se descargan por partes; mientras falte un fotograma se ve la escena
+  // en tiempo real, que sigue la misma cámara.
+  const tramos = params.prerender ? new Prerender(quality.tier === 'low') : null;
+  setTramos(!!tramos);
+  void tramos?.load();
+  const seqView = tramos ? new SequenceView() : null;
   // El altímetro y las frases se pintan ahora en HTML (nítidos a cualquier resolución); el HUD de WebGL queda apagado.
   hud.visible = false;
   const terrainShadow = new TerrainShadow(terrain, quality.tier === 'low' ? 512 : 1024, quality.shadowSteps);
@@ -179,7 +187,7 @@ async function boot() {
   let last = performance.now(), frame = 0, time = 0, uiClock = 0;
   const frameTimes = new Float32Array(120);
   const api = {
-    backend, params, progress, terrainShadow, clouds, compositor, env, day, camera, scene, renderer, hud, input, ui, hover, hole, forest, village, quality, adaptive, mountain, wind,
+    tramos, seqView, backend, params, progress, terrainShadow, clouds, compositor, env, day, camera, scene, renderer, hud, input, ui, hover, hole, forest, village, quality, adaptive, mountain, wind,
     /** etapa de carga: 'a' al entrar, 'b' con la calidad final */
     stage: 'a',
     get p() { return progress.value; },
@@ -191,7 +199,7 @@ async function boot() {
   };
   (window as unknown as { __espiral: typeof api }).__espiral = api;
 
-  let forcedP: number | null = null;
+  let forcedP: number | null = null, sceneHidden = false;
   // formulario de contacto: avance de la transición (lineal) y si el scroll está retenido
   let formRaw = 0, formLocked = false;
   function tick(now: number) {
@@ -262,7 +270,7 @@ async function boot() {
     const wantCard = ui.data && pointing && !onReadout && !inFog && input.still > (input.coarse ? 0.45 : 0.15) && Math.abs(progress.velocity) < 0.002;
     // la ficha describe lo que hay bajo el cursor en este punto del recorrido: si p cambia, se vuelve a medir
     if (!wantCard || Math.abs(p - cardP) > 1e-4) { if (ui.card) ui.card = null; cardFor = -1; cardP = p; }
-    else if (cardFor !== input.moves) { cardFor = input.moves; cardP = p; ui.card = hover.pick(camera, input.x, input.y, p); }
+    else if (cardFor !== input.moves) { cardFor = input.moves; cardP = p; ui.card = hover.pick(camera, input.x, input.y, p, tramos?.rockAt(input.x, input.y)); }
 
     if (hud.visible) { hud.update(p); hud.render(renderer); }
     // tinta de día, nieve de noche: sigue a la luminancia de la escena
@@ -275,11 +283,22 @@ async function boot() {
     compositor.u.sunUv.value.set(sunScreen.x * 0.5 + 0.5, -sunScreen.y * 0.5 + 0.5);
     compositor.u.flare.value = onScreen ? day.warmth * day.day : 0;
     compositor.u.aspect.value = camera.aspect;
-    compositor.render(scene, camera, frame);
+    // Mientras un tramo prerrenderizado tapa la pantalla, la escena en tiempo real no se dibuja (la GPU queda libre).
+    // Al volver a dibujarla, la reproyección temporal de las nubes empieza de cero.
+    tramos?.update(p, input.lookX, input.lookY, ft);
+    const hidden = !!tramos?.covers && forcedP === null;
+    if (!hidden) { if (sceneHidden) clouds.reset(); compositor.render(scene, camera, frame); }
+    else if (tramos?.gpu && seqView) {
+      const g = tramos.gpu;
+      seqView.frame(g.frame.bmp.width / g.frame.bmp.height, innerWidth / innerHeight, OVERSCAN, g.dx, g.dy);
+      seqView.render(renderer, g.frame.bmp, g.frame.mask, g.fog, time);
+    }
+    sceneHidden = hidden;
 
     // viento: sigue a la altitud, sube al atravesar nubes y con la velocidad del descenso
     const h = altitude(p);
-    const inCloud = Math.max(fogOverride(p), smoothstep(1960, 2140, h) * (1 - smoothstep(2480, 2640, h)), smoothstep(2820, 2960, h) * 0.6);
+    // (altitudes sobre el valle: mar de nubes 2.010–2.200 m, con torres hasta ≈ 2.500; nubes altas sobre 2.830 m)
+    const inCloud = Math.max(fogOverride(p), smoothstep(1960, 2040, h) * (1 - smoothstep(2200, 2380, h)), smoothstep(2820, 2960, h) * 0.6);
     wind.update(h / 3000, inCloud, fogOverride(p), Math.abs(progress.velocity), ui.muted);
     // Bienvenida: solo al llegar, antes del primer scroll. Después, ese hueco en la niebla es del logo del bucle.
     const away = Math.abs(progress.unwrapped);

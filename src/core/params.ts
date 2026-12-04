@@ -37,8 +37,13 @@ export const params = {
   prepass: num('prepass'),
   /** ?noclouds apaga las tres capas de nubes para revisar la montaña sola. */
   noclouds: q.has('noclouds'),
-  /** Cielo blanco, luz neutra e imagen monocroma (dirección Arctic White): es el aspecto por defecto.
-   *  ?look=natural vuelve al cielo físico azul y al etalonaje naturalista. */
-  arctic: q.get('look') !== 'natural',
+  /** Aspecto. Por defecto, luz natural con el cielo cubierto: sol físico (color y fuerza según su altura), pero cielo,
+   *  luz ambiente y bruma sin azul; la imagen queda en blanco (nieve y nubes) y oscuro (roca).
+   *  ?look=arctic: cielo blanco, luz neutra e imagen monocroma (Arctic White).
+   *  ?look=blue: cielo físico azul y etalonaje naturalista (la variante natural anterior). */
+  arctic: q.get('look') === 'arctic',
+  overcast: q.get('look') !== 'arctic' && q.get('look') !== 'blue',
+  /** ?prerender=0 quita la secuencia prerrenderizada de la cima: todo el recorrido en tiempo real. */
+  prerender: q.get('prerender') !== '0',
   debug: location.hash.includes('debug'),
 };

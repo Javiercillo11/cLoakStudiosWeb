@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  STATIONS, SHOTS, TURNS, altitude, daylight, fogOverride, heading, localHour, formatHour, loopLogo, spiralAngle, stationState, sunAzimuth, sunElevation,
+  STATIONS, SHOTS, TURNS, altitude, daylight, fogOverride, loopFog, CHUNKS, heading, localHour, formatHour, loopLogo, spiralAngle, stationState, sunAzimuth, sunElevation,
 } from '../src/world/journey.ts';
 
 const near = (a: number, b: number, eps: number, msg?: string) => assert.ok(Math.abs(a - b) <= eps, `${msg ?? ''} ${a} ≉ ${b}`);
@@ -17,7 +17,7 @@ test('la espiral da tres vueltas en sentido constante', () => {
 test('la altitud baja de 3.000 m a 0 m de forma monótona y respeta los actos', () => {
   near(altitude(0), 3000, 1e-6);
   near(altitude(0.2), 2600, 1e-6);
-  near(altitude(0.4), 2000, 1e-6);
+  near(altitude(0.4), 1830, 1e-6);
   near(altitude(0.8), 600, 1e-6);
   assert.ok(altitude(0.99999) < 1);
   let prev = altitude(0);
@@ -38,9 +38,21 @@ test('el bucle es continuo: p → 1 coincide con p = 0 en luz, niebla y hora', (
 });
 
 test('la niebla del bucle solo actúa en 92–100 % y 0–5 %', () => {
-  for (let p = 0.051; p < 0.92; p += 0.01) assert.equal(fogOverride(p), 0);
+  for (let p = 0.051; p < 0.92; p += 0.01) assert.equal(loopFog(p), 0);
   assert.ok(fogOverride(0.96) > 0 && fogOverride(0.96) < 1);
   assert.ok(fogOverride(0.03) > 0 && fogOverride(0.03) < 1);
+});
+
+test('los tramos prerrenderizados se tocan y los cambios con nube caen dentro de ella', () => {
+  for (let i = 1; i < CHUNKS.length; i++) assert.equal(CHUNKS[i].from, CHUNKS[i - 1].to);
+  // mar de nubes en la escena: base 2.060, techo 2.250 (+49 m de suelo): el cambio cima → ladera, dentro
+  const y = (p: number) => altitude(p) + 49;
+  assert.ok(y(CHUNKS[0].to) < 2200 && y(CHUNKS[0].to) > 2070, `cambio 1 a ${y(CHUNKS[0].to)} m`);
+  // bajo el techo la cámara no lo roza (base irregular hasta ≈ 2.000 m)
+  for (let p = 0.272; p < 0.4; p += 0.005) assert.ok(y(p) < 1960, `p=${p}: ${y(p)} m`);
+  // el último tramo acaba dentro de la niebla del valle (techo ≈ 680 m, banco seguro alrededor de la cámara)
+  assert.ok(y(CHUNKS[CHUNKS.length - 1].to) < 760, `cambio final a ${y(CHUNKS[CHUNKS.length - 1].to)} m`);
+  assert.equal(loopFog(0.5), 0);
 });
 
 test('el descenso es siempre de día: mañana en la cumbre, tarde en el valle, sin noche', () => {

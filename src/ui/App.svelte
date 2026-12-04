@@ -56,10 +56,10 @@
 <style>
   .hud {
     position: absolute; inset: 0; pointer-events: none;
-    color: var(--ink); --line: rgba(37, 42, 50, 0.34); --dim: rgba(37, 42, 50, 0.74); --veil: rgba(242, 244, 246, 0.72);
+    color: var(--t-data); --line: var(--t-line); --dim: var(--t-data); --veil: rgba(242, 244, 246, 0.72);
     /* la escena ya no es blanca: un halo claro mantiene la tinta legible sobre roca, cielo y sombra */
     text-shadow: 0 0 12px rgba(242, 244, 246, 0.8), 0 0 4px rgba(242, 244, 246, 0.85);
-    font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.04em; font-variant-numeric: tabular-nums;
+    font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.04em; font-variant-numeric: tabular-nums;
     opacity: 0; transition: opacity 1.6s ease 0.6s, color 1.2s ease;
   }
   .hud.on { opacity: 1; }
@@ -70,7 +70,7 @@
     background: none; border: 0; color: var(--dim); font: inherit; text-transform: uppercase; letter-spacing: 0.14em; cursor: pointer;
     transition: color 0.3s;
   }
-  .altimeter { position: absolute; left: 32px; bottom: 30px; margin: 0; padding: 12px 0; color: var(--dim); font-size: 12px; letter-spacing: 0.08em; }
+  .altimeter { position: absolute; left: 32px; bottom: 30px; margin: 0; padding: 12px 0; color: var(--dim); font-size: 10px; letter-spacing: 0.08em; }
   @media (max-width: 640px) { .altimeter { left: 20px; bottom: 18px; } }
   /* atribución obligatoria de los datos abiertos de swisstopo */
   .credit { position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%); margin: 0; padding: 12px 0; color: var(--dim); font-size: 9px; letter-spacing: 0.1em; white-space: nowrap; opacity: 0.8; }
