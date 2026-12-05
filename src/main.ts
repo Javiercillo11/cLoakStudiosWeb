@@ -160,6 +160,24 @@ async function boot() {
   const seaPoint = { x: NaN, z: NaN };
   let cardFor = -1, cardP = -1, started = false;
   const target = new THREE.Vector3();
+  // cámara de las nubes en tiempo real sobre un fotograma prerrenderizado: la del render (sin la mirada del cursor,
+  // que en el fotograma es un desplazamiento de la imagen) con el mismo recorte y desplazamiento que SequenceView
+  const overlayCam = new THREE.PerspectiveCamera(48, 1, 2, 90000);
+  const overlayTarget = new THREE.Vector3();
+  /** Sentido vertical de uv en pantalla (1 hacia arriba) para el desplazamiento del fotograma; se ajusta a mano. */
+  let overlayUvUp = -1;
+  const frameOverlayCam = (imageAspect: number, sx: number, sy: number, dx: number, dy: number) => {
+    overlayCam.position.set(pose.x, pose.y, pose.z);
+    overlayCam.lookAt(overlayTarget.set(pose.tx, pose.ty, pose.tz));
+    overlayCam.updateMatrixWorld();
+    // el fotograma tiene 48° de campo vertical; en pantalla se ve la fracción (sx, sy) desplazada (dx, dy)
+    const t = Math.tan((24 * Math.PI) / 180), n = overlayCam.near;
+    const l = (-0.5 * sx + dx) * 2 * t * imageAspect, r = (0.5 * sx + dx) * 2 * t * imageAspect;
+    const b = (-0.5 * sy + overlayUvUp * dy) * 2 * t, tp = (0.5 * sy + overlayUvUp * dy) * 2 * t;
+    overlayCam.coordinateSystem = renderer.coordinateSystem;
+    overlayCam.projectionMatrix.makePerspective(l * n, r * n, tp * n, b * n, n, overlayCam.far, renderer.coordinateSystem);
+    overlayCam.projectionMatrixInverse.copy(overlayCam.projectionMatrix).invert();
+  };
   const sunScreen = new THREE.Vector3();
 
   const adaptive = new AdaptiveScale(quality.tier === 'low' ? 33.3 : 16.7);
@@ -195,6 +213,8 @@ async function boot() {
     frameMs() { let s = 0; for (const v of frameTimes) s += v; return s / frameTimes.length; },
     frames: 0,
     exposureScale: 2.0,
+    /** sentido vertical del desplazamiento de la cámara de nubes sobre el fotograma (depuración) */
+    set overlayUvUp(v: number) { overlayUvUp = v; },
     step: null as null | ((n?: number, dtMs?: number) => Promise<number>),
   };
   (window as unknown as { __espiral: typeof api }).__espiral = api;
@@ -289,10 +309,17 @@ async function boot() {
     const hidden = !!tramos?.covers && forcedP === null;
     if (!hidden) { if (sceneHidden) clouds.reset(); compositor.render(scene, camera, frame); }
     else if (tramos?.gpu && seqView) {
-      const g = tramos.gpu;
-      seqView.frame(g.frame.bmp.width / g.frame.bmp.height, innerWidth / innerHeight, OVERSCAN, g.dx, g.dy);
-      seqView.render(renderer, g.frame.bmp, g.frame.mask, g.fog, time, g.frame.maskFade);
+      const g = tramos.gpu, ia = g.frame.bmp.width / g.frame.bmp.height, sa = innerWidth / innerHeight;
+      seqView.frame(ia, sa, OVERSCAN, g.dx, g.dy);
+      if (g.clouds) {
+        // último tramo: la niebla del valle y la masa orográfica, en tiempo real encima del fotograma
+        if (!clouds.overlay) { clouds.overlay = true; clouds.update(p, time); clouds.reset(); }
+        seqView.render(renderer, g.frame.bmp, g.frame.mask, g.fog, time, g.frame.maskFade, compositor.seqTarget);
+        frameOverlayCam(ia, Math.min(1, sa / ia) / OVERSCAN, Math.min(1, ia / sa) / OVERSCAN, g.dx, g.dy);
+        compositor.renderOverlay(scene, overlayCam, frame);
+      } else seqView.render(renderer, g.frame.bmp, g.frame.mask, g.fog, time, g.frame.maskFade);
     }
+    if (!(tramos?.gpu?.clouds && hidden) && clouds.overlay) { clouds.overlay = false; clouds.reset(); }
     sceneHidden = hidden;
 
     // viento: sigue a la altitud, sube al atravesar nubes y con la velocidad del descenso

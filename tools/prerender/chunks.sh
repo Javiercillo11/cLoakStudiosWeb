@@ -3,7 +3,7 @@
 # Cada segmento es un Blender aparte con su propia cámara de troceado y, en ladera y valle, su propio recorte de
 # montaña: solo la cara que ven esos fotogramas, a resolución completa (--crop-auto).
 #
-#   tools/prerender/chunks.sh full [cima|ladera|valle]   1080p, todos los fotogramas (se puede interrumpir: retoma)
+#   tools/prerender/chunks.sh full [cima|ladera|valle|fondo]   1080p, todos los fotogramas (se puede interrumpir: retoma)
 #   tools/prerender/chunks.sh animatic [tramo]          baja calidad: 384×216, uno de cada 6
 #   tools/prerender/chunks.sh mask [tramo]              máscaras de nube (480×270) para el movimiento de las nubes
 #   tools/prerender/chunks.sh test [tramo]              un fotograma 1080p por tramo (tiempo y aspecto)
@@ -11,7 +11,8 @@
 # Tramos (iguales que en la web):
 #   cima   0,022–0,25  cada 0,0005: la cima y la bajada hasta dentro del mar de nubes (cambio dentro de la nube)
 #   ladera 0,25–0,5    cada 0,0007: bajo el techo de nubes, que se abre desde el 40 % (como en main)
-#   valle  0,5–0,78    cada 0,001 : laderas bajas y bosque, hasta un banco de niebla del valle (cambio a tiempo real)
+#   valle  0,5–0,78    cada 0,001 : laderas bajas y bosque, hasta un banco de niebla del valle
+#   fondo  0,78–0,97   cada 0,001 : del banco de niebla al fondo del valle y la niebla del bucle (vuelve a la cima)
 # Ladera y valle son un mismo render continuo (mismas nubes, luz y escena): entre ellos el cambio no se ve.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -23,6 +24,7 @@ M=media/prerender
 [ -f $M/cima.json ] || $node tools/prerender/camera.mjs 0.022 0.25 457 $M/cima.json
 [ -f $M/ladera.json ] || $node tools/prerender/camera.mjs 0.25 0.5 358 $M/ladera.json
 [ -f $M/valle.json ] || $node tools/prerender/camera.mjs 0.5 0.78 281 $M/valle.json
+[ -f $M/fondo.json ] || $node tools/prerender/camera.mjs 0.78 0.97 191 $M/fondo.json
 
 case "$mode" in
   animatic) size=(--width 384 --height 216 --samples 8); stride=6; sfx=-animatic ;;
@@ -75,5 +77,18 @@ if [ -z "$only" ] || [ "$only" = ladera ]; then
 fi
 if [ -z "$only" ] || [ "$only" = valle ]; then
   while read -r a b; do run valle $a $b --crop 3400 --step 2 --dice 2 --base-step 2 --crop-auto "${SCENE[@]}"; if [ "$mode" = test ]; then break; fi; done < <(segments 281 40)
+fi
+if [ -z "$only" ] || [ "$only" = fondo ]; then
+  # La cámara baja al fondo del valle, fuera del recorte: relieve grueso a resolución completa y bosque a su
+  # alrededor. Sin niebla del valle: la cámara pasaría dentro de sus bancos (paredes de nube) y, aplanada bajo el
+  # suelo, a veces la GPU se queda sin memoria al desplazarla y aparece entera alrededor de la cámara. La salida del
+  # banco del cambio de tramo (0,78) la cubre el blanco de la web (cloudWhite) y la niebla del bucle también es suya.
+  FONDO=(); skip=0
+  for a in "${SCENE[@]}"; do
+    if [ $skip -gt 0 ]; then skip=$((skip - 1)); continue; fi
+    case "$a" in --valley-fog) continue ;; --valley-cover) skip=1; continue ;; esac
+    FONDO+=("$a")
+  done
+  while read -r a b; do run fondo $a $b --crop 3400 --step 2 --dice 2 --base-step 1 --forest-near 2500 --crop-auto "${FONDO[@]}"; if [ "$mode" = test ]; then break; fi; done < <(segments 191 40)
 fi
 echo "== fin"

@@ -165,13 +165,15 @@ export const daylight = (p: number) => smoothstep(-6, 4, sunElevation(p));
 
 /**
  * Tramos prerrenderizados en Blender (tools/prerender, public/assets/<tramo>): cada uno empieza y acaba con la
- * cámara dentro de una nube, donde se cambia al siguiente sin que se note. Después del último, tiempo real.
+ * cámara dentro de una nube, donde se cambia al siguiente sin que se note. El último acaba en la niebla del bucle.
  */
 export const CHUNKS = [
   { id: 'cima', from: 0.022, to: 0.25 },
   // la ladera y el valle son un mismo render continuo partido en dos: entre ellos no hay nube, el cambio no se ve
   { id: 'ladera', from: 0.25, to: 0.5 },
   { id: 'valle', from: 0.5, to: 0.78 },
+  // del banco de niebla del valle al fondo del valle; acaba dentro de la niebla del bucle, que vuelve a la cima
+  { id: 'fondo', from: 0.78, to: 0.97 },
 ] as const;
 
 /**
@@ -179,7 +181,7 @@ export const CHUNKS = [
  * cae a un gris oscuro (la nube es muy gruesa); a la vista, dentro de una nube todo es blanco. Sube cuando la cámara
  * ya está metida en la capa y baja al salir. Alturas de la cámara en la escena:
  *   mar de nubes: entra ≈ 2.430 m (0,237), sale por la base de 2.060 m (0,257)
- *   niebla del valle: techo ≈ 680 m, banco seguro donde acaba el último tramo (0,78); se sale en tiempo real (0,795)
+ *   niebla del valle: techo ≈ 680 m, banco seguro donde se cambia de valle a fondo (0,78); se sale hacia 0,795
  */
 export function cloudWhite(p: number) {
   const q = wrap01(p);

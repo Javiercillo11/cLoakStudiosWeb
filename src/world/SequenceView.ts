@@ -199,7 +199,7 @@ export class SequenceView {
     this.skyRow.needsUpdate = true;
   }
 
-  render(renderer: THREE.WebGPURenderer, image: ImageBitmap, mask: ImageBitmap | null, fog: number, time: number, maskFade = 1) {
+  render(renderer: THREE.WebGPURenderer, image: ImageBitmap, mask: ImageBitmap | null, fog: number, time: number, maskFade = 1, target: THREE.RenderTarget | null = null) {
     if (image !== this.lastImage) { this.image.image = image; this.image.needsUpdate = true; this.lastImage = image; }
     if (mask && mask !== this.lastMask) {
       this.mask.image = mask; this.mask.needsUpdate = true; this.lastMask = mask;
@@ -212,8 +212,9 @@ export class SequenceView {
     // la imagen ya está etalonada: sin tone mapping (solo la conversión a sRGB, que deshace la de la textura)
     const tm = renderer.toneMapping;
     renderer.toneMapping = THREE.NoToneMapping;
-    renderer.setRenderTarget(null);
+    renderer.setRenderTarget(target);
     this.quad.render(renderer);
+    renderer.setRenderTarget(null);
     renderer.toneMapping = tm;
   }
 }

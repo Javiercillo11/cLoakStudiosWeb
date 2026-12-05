@@ -30,6 +30,8 @@ const FOG = [242, 244, 246];
  */
 const LOOK_SHIFT = (3 * Math.PI) / 180;
 export const OVERSCAN = 1.1;
+/** Tramos con nubes en tiempo real encima (niebla del valle y masa orográfica del pico). */
+const CLOUD_CHUNKS = new Set(['fondo']);
 /**
  * Desplazamiento vertical del dibujo por la mirada (positivo = baja la imagen y se ve más de arriba). Va sesgado hacia
  * arriba: en la cima el pico queda junto al borde superior del render y el margen de la mirada no debe cortarlo.
@@ -160,7 +162,7 @@ export class Prerender {
   /** el tramo tapa por completo la escena en tiempo real en este frame */
   covers = false;
   /** Fotograma que dibuja la GPU (SequenceView) en este frame; null si lo dibuja el lienzo 2D o no hay tramo. */
-  gpu: { frame: SeqFrame; fog: number; dx: number; dy: number } | null = null;
+  gpu: { frame: SeqFrame; fog: number; dx: number; dy: number; clouds: boolean } | null = null;
 
   constructor(lowMemory: boolean) {
     const c = this.canvas;
@@ -212,7 +214,8 @@ export class Prerender {
     let next: ReturnType<Sequence['image']> = null, mix = 0;
     if (i >= 0 && q <= 0.97) {
       const s = this.seqs[i], end = Math.min(s.to, s.m ? s.m.p1 : s.to);
-      mix = smoothstep(end - 2 * SWAP, end, q);
+      // el último tramo acaba en la niebla del bucle, que ya tapa todo: no funde con la escena en tiempo real
+      mix = i === this.seqs.length - 1 && end >= 0.97 - 1e-6 ? 0 : smoothstep(end - 2 * SWAP, end, q);
       if (mix > 0 && end === s.to && i + 1 < this.seqs.length) next = this.seqs[i + 1].image(s.to);
     }
     const show = 1 - hide;
@@ -224,7 +227,8 @@ export class Prerender {
     // cambio de tramo y con la escena, cortos y dentro de la nube, van por el lienzo 2D.
     if (this.covers && !next && this.useGpu) {
       const { dx, dy } = this.shift(cur!.bmp, lx, ly);
-      this.gpu = { frame: cur!, fog, dx, dy };
+      // en el último tramo, la niebla del valle y la masa orográfica van en tiempo real sobre el render
+      this.gpu = { frame: cur!, fog, dx, dy, clouds: CLOUD_CHUNKS.has(this.seqs[i].id) && q <= 0.97 };
       this.canvas.style.visibility = 'hidden';
       this.drawnKey = '';
       return;

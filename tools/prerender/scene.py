@@ -61,6 +61,8 @@ ap.add_argument('--low-band', action='store_true', help='añade la capa baja de 
 ap.add_argument('--below', action='store_true', help='cámara bajo el mar de nubes: luz de cielo cubierto')
 ap.add_argument('--valley-fog', action='store_true', help='niebla del valle (techo ≈ 680 m): el cambio a tiempo real')
 ap.add_argument('--forest', action='store_true', help='bosque de abetos en las laderas bajas (mismo reparto que la web)')
+ap.add_argument('--forest-near', type=float, default=0.0,
+                help='también abetos a menos de estos metros de la cámara, fuera del recorte (el fondo del valle del final)')
 ap.add_argument('--open', type=float, default=1.0, help='cobertura del mar de nubes (1 = cerrado)')
 ap.add_argument('--low-cover', type=float, default=1.0, help='cobertura de la capa baja (1 = cerrada)')
 ap.add_argument('--banks', default='', help='bancos seguros donde se cambia de tramo: "mar:inicio", "valle:fin" o "mar:x;y;z" (web)')
@@ -861,9 +863,40 @@ def forest():
         return (H[iz, ix] * (1 - tx) + H[iz, ix + 1] * tx) * (1 - tz) + (H[iz + 1, ix] * (1 - tx) + H[iz + 1, ix + 1] * tx) * tz
     h = hat(X, Z)
     keep = (h < 950) & (np.hypot(X, Z) < 8200) & (np.abs(X - CXr) < CROP + 300) & (np.abs(Z - CZr) < CROP + 300)
-    X, Z, h = X[keep], Z[keep], h[keep]
+    if args.forest_near > 0 and frames:
+        # Al final del recorrido la cámara baja al fondo del valle, fuera del recorte (y de la zona de hero.f32): ahí
+        # el bosque se apoya en el relieve grueso, que va hundido 4 m.
+        g2 = np.arange(-12000 + S, 12000 - S, S)
+        X2, Z2 = np.meshgrid(g2, g2)
+        X2 = (X2 + rng.uniform(-0.45, 0.45, X2.shape) * S).ravel()
+        Z2 = (Z2 + rng.uniform(-0.45, 0.45, Z2.shape) * S).ravel()
+        cams = np.array([[CAM['samples'][f]['pos'][0], CAM['samples'][f]['pos'][2]] for f in frames])
+        lo, hi = cams.min(axis=0) - args.forest_near, cams.max(axis=0) + args.forest_near
+        box = (X2 > lo[0]) & (X2 < hi[0]) & (Z2 > lo[1]) & (Z2 < hi[1])
+        X2, Z2 = X2[box], Z2[box]
+        near = np.zeros(len(X2), dtype=bool)
+        for cx_, cz_ in cams[:: max(1, len(cams) // 12)].tolist() + [cams[-1].tolist()]:
+            near |= np.hypot(X2 - cx_, Z2 - cz_) < args.forest_near
+        out = ~((np.abs(X2 - CXr) < CROP + 300) & (np.abs(Z2 - CZr) < CROP + 300))
+        X2, Z2 = X2[near & out], Z2[near & out]
+
+        def fat(x, z):
+            fx_ = np.clip((x - f0) / fcell, 0, full.shape[1] - 1.001)
+            fz_ = np.clip((z - f0) / fcell, 0, full.shape[0] - 1.001)
+            ix, iz = fx_.astype(np.int64), fz_.astype(np.int64)
+            tx, tz = fx_ - ix, fz_ - iz
+            F = full
+            return (F[iz, ix] * (1 - tx) + F[iz, ix + 1] * tx) * (1 - tz) + (F[iz + 1, ix] * (1 - tx) + F[iz + 1, ix + 1] * tx) * tz
+        h2 = fat(X2, Z2) - 4.0
+        X, Z, h = np.concatenate([X[keep], X2]), np.concatenate([Z[keep], Z2]), np.concatenate([h[keep], h2])
+        _fh = np.concatenate([np.zeros(keep.sum(), dtype=bool), np.ones(len(X2), dtype=bool)])
+        log('bosque cerca de la cámara: %d candidatos' % len(X2))
+    else:
+        X, Z, h = X[keep], Z[keep], h[keep]
+        _fh = np.zeros(len(X), dtype=bool)
+    heightfn = lambda x, z: np.where(_fh, fat(x, z), hat(x, z)) if _fh.any() else hat(x, z)
     e = 40.0
-    slope = np.hypot(hat(X + e, Z) - hat(X - e, Z), hat(X, Z + e) - hat(X, Z - e)) / (2 * e)
+    slope = np.hypot(heightfn(X + e, Z) - heightfn(X - e, Z), heightfn(X, Z + e) - heightfn(X, Z - e)) / (2 * e)
     band = sstep(30, 90, h) * (1 - sstep(650, 950, h))
     flat = 1 - sstep(0.45, 0.8, slope)
     patch = sstep(0.38, 0.62, vnoise(X / 520, Z / 520) * 0.65 + vnoise(X / 140 + 7.3, Z / 140 - 2.1) * 0.35)

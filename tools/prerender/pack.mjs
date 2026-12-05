@@ -1,5 +1,5 @@
 // Empaqueta los fotogramas renderizados de un tramo para la web (src/world/Prerender.ts) y public/prueba-cima/.
-// Uso: node tools/prerender/pack.mjs [cima|ladera|valle] [--preview]
+// Uso: node tools/prerender/pack.mjs [cima|ladera|valle|fondo] [--preview]
 //
 // Entrada: media/prerender/<dir>/fNNNN.png          fotogramas (índice = muestra de la cámara del tramo)
 //          media/prerender/<dir>-preview/fNNNN.png  vista previa (con --preview, rellena lo que falte)
@@ -13,7 +13,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, wri
 import { resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '../..');
-const chunk = process.argv.find((a) => ['cima', 'ladera', 'valle'].includes(a)) ?? 'cima';
+const chunk = process.argv.find((a) => ['cima', 'ladera', 'valle', 'fondo'].includes(a)) ?? 'cima';
 const preview = process.argv.includes('--preview');
 const dirName = chunk === 'cima' ? 'frames' : chunk;
 const R = (...a) => resolve(ROOT, 'media/prerender', ...a);

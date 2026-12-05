@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, dot, exp, float, fract, getViewPosition, length, max, mix, normalize, renderOutput, screenCoordinate, sin,
-  texture, textureSize, uniform, uv, vec2, vec3, vec4, floor, abs, pow, clamp, convertToTexture,
+  texture, textureSize, uniform, uv, vec2, vec3, vec4, floor, abs, pow, clamp, convertToTexture, sRGBTransferOETF,
 } from 'three/tsl';
 import { sstep } from '../core/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -22,6 +22,8 @@ type N = any;
 export class Compositor {
   readonly pipeline: THREE.RenderPipeline;
   readonly sceneTarget: THREE.RenderTarget;
+  /** Fotograma prerrenderizado (SequenceView) sobre el que se dibujan las nubes en tiempo real (`renderOverlay`). */
+  readonly seqTarget: THREE.RenderTarget;
   private cloudNode: N;
   bloomNode: N;
   readonly u = {
@@ -53,6 +55,8 @@ export class Compositor {
     sunUv: uniform(new THREE.Vector2(0.5, 0.5)),
     flare: uniform(0),
     aspect: uniform(1),
+    /** 1: solo las nubes en tiempo real, encima del fotograma prerrenderizado de seqTarget. */
+    overlay: uniform(0),
   };
 
   constructor(private renderer: THREE.WebGPURenderer, private clouds: Clouds, hudTexture: THREE.Texture) {
@@ -60,6 +64,8 @@ export class Compositor {
     this.sceneTarget.depthTexture = new THREE.DepthTexture(4, 4);
     this.sceneTarget.depthTexture.type = THREE.FloatType;
     this.sceneTarget.texture.minFilter = this.sceneTarget.texture.magFilter = THREE.LinearFilter;
+    this.seqTarget = new THREE.RenderTarget(4, 4, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false });
+    const seqNode = texture(this.seqTarget.texture);
 
     const u = this.u;
     if (params.arctic) { u.saturation.value = 0; u.rayleigh.value = 0; u.split.value = 0; u.contrast.value = 1.12; }
@@ -121,6 +127,10 @@ export class Compositor {
       const cloudCol = sunLight.mul(cloud.r).add(ambLight.mul(cloud.g));
       // los rayos solares restan luz en las columnas de sombra: nunca por debajo de cero
       col.assign(max(col.mul(cloud.a).add(cloudCol), vec3(0.0)));
+      // sobre un fotograma prerrenderizado: aquí solo queda el color propio de la nube; su cobertura va en alfa y la
+      // mezcla con el fotograma se hace ya en pantalla (finish)
+      const cov = float(1.0).sub(cloud.a).clamp(0.0, 1.0);
+      col.assign(mix(col, cloudCol.div(max(cov, 0.02)), u.overlay));
 
       // niebla del bucle: cubre la imagen por completo en p = 0 y p = 1
       const ov = env.fogOverride;
@@ -137,6 +147,7 @@ export class Compositor {
       col.assign(view.equal(1.0).select(vec3(cloud.r, cloud.g, cloud.a), col));
       col.assign(view.equal(2.0).select(vec3(cloud.a), col));
       col.assign(view.equal(3.0).select(vec3(dist.div(20000.0)), col));
+      col.assign(view.equal(4.0).select(vec3(isSky.select(1.0, 0.0)), col));
 
       // destello de lente muy discreto al alba: un par de reflejos fantasma sobre el eje sol–centro
       const sunVis = cloudNode.sample(u.sunUv).a.mul(depthNode.sample(u.sunUv).r.greaterThanEqual(0.999999).select(1.0, 0.0)).mul(u.flare);
@@ -147,7 +158,8 @@ export class Compositor {
       };
       const flare = ghost(1.45, 0.05, 0.05).add(ghost(1.9, 0.11, 0.028)).add(ghost(0.62, 0.022, 0.06));
       col.addAssign(env.keyColor.mul(flare).mul(sunVis));
-      return vec4(col, 1.0);
+      // ?view=depth sobre un fotograma: la profundidad de la escena a medias con él (para comprobar el encaje)
+      return vec4(col, mix(float(1.0), view.equal(3.0).select(float(0.5), view.equal(4.0).select(float(1.0), cov)), u.overlay));
     });
 
     // el compuesto HDR se guarda en una textura: de ahí salen el bloom y la imagen final
@@ -189,14 +201,18 @@ export class Compositor {
     const finish = Fn(() => {
       const uvN = uv();
       const display = aa.rgb.toVar();
+      // nubes en tiempo real sobre el fotograma prerrenderizado (que ya trae su etalonaje, viñeta y niebla)
+      const seq = sRGBTransferOETF(seqNode.sample(uvN).rgb);
+      display.assign(mix(display, mix(seq, display, hdrTex.sample(uvN).a), u.overlay));
+      const own = float(1.0).sub(u.overlay);
       // viñeta ligera
       const c = uvN.sub(0.5);
-      display.mulAssign(float(1.0).sub(dot(c, c).mul(u.vignette).mul(2.0)));
+      display.mulAssign(float(1.0).sub(dot(c, c).mul(u.vignette).mul(2.0).mul(own)));
       // grano de película sutil, en espacio de pantalla
       const n = fract(sin(dot(screenCoordinate.xy.add(u.seed.mul(vec2(37.0, 17.0))), vec2(12.9898, 78.233))).mul(43758.5453));
       const n2 = fract(sin(dot(screenCoordinate.xy.add(u.seed.mul(vec2(11.0, 53.0))), vec2(39.3468, 11.135))).mul(24634.6345));
       // en las escenas oscuras el mismo grano pesa más: se atenúa de noche
-      display.addAssign(n.add(n2).sub(1.0).mul(u.grain).mul(mix(float(0.55), float(1.0), env.day)));
+      display.addAssign(n.add(n2).sub(1.0).mul(u.grain).mul(mix(float(0.55), float(1.0), env.day)).mul(own));
       return vec4(display, 1.0);
     });
 
@@ -207,9 +223,25 @@ export class Compositor {
 
   setSize(w: number, h: number) {
     this.sceneTarget.setSize(w, h);
+    this.seqTarget.setSize(w, h);
+  }
+
+  /**
+   * Nubes en tiempo real sobre el fotograma prerrenderizado que hay en seqTarget. La escena se dibuja igual (su
+   * profundidad sitúa las nubes delante o detrás de la montaña), pero de ella solo se ven las nubes. `camera` tiene
+   * que encuadrar como el fotograma.
+   */
+  renderOverlay(scene: THREE.Scene, camera: THREE.PerspectiveCamera, frame: number) {
+    this.u.overlay.value = 1;
+    this.draw(scene, camera, frame);
   }
 
   render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, frame: number) {
+    this.u.overlay.value = 0;
+    this.draw(scene, camera, frame);
+  }
+
+  private draw(scene: THREE.Scene, camera: THREE.PerspectiveCamera, frame: number) {
     const r = this.renderer, u = this.u;
     u.projInv.value.copy(camera.projectionMatrixInverse);
     u.camWorld.value.copy(camera.matrixWorld);
