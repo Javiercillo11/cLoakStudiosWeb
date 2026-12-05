@@ -11,8 +11,9 @@ const clearance = keyed([
   [0.58, 1500], [0.615, 1900], [0.66, 1500], [0.72, 1250], [0.8, 1200], [0.92, 1100], [1, 900],
 ]);
 // Altura del punto del eje al que mira la cámara: la cima arriba, el cuerpo de la montaña al bajar.
-// Entre el 29 % y el 38 % la cámara va justo bajo el techo de nubes: mira más abajo para que la imagen sea montaña y no techo.
-const aimHeight = keyed([[0, 2700], [0.08, 2640], [0.2, 2350], [0.29, 1800], [0.38, 1800], [0.42, 2050], [0.47, 2150], [0.53, 1950], [0.6, 1600], [0.8, 1320], [0.92, 1250], [1, 1200]]);
+// Entre el 29 % y el 38 % la cámara va justo bajo el techo de nubes: mira ≈ 9° hacia abajo para que la imagen sea
+// montaña y el techo quede en una franja estrecha arriba. (El 25 % conserva su valor: el tramo 1 ya está renderizado.)
+const aimHeight = keyed([[0, 2700], [0.08, 2640], [0.2, 2350], [0.25, 2044.4], [0.29, 1400], [0.38, 1400], [0.43, 2050], [0.47, 2150], [0.53, 1950], [0.6, 1600], [0.8, 1320], [0.92, 1250], [1, 1200]]);
 // Adelanto del objetivo en el sentido de la marcha, como fracción del radio (0 = el eje exacto).
 const aimLead = keyed([[0, 0.02], [0.2, 0.1], [0.5, 0.12], [0.9, 0.1], [1, 0.06]]);
 

@@ -291,7 +291,7 @@ async function boot() {
     else if (tramos?.gpu && seqView) {
       const g = tramos.gpu;
       seqView.frame(g.frame.bmp.width / g.frame.bmp.height, innerWidth / innerHeight, OVERSCAN, g.dx, g.dy);
-      seqView.render(renderer, g.frame.bmp, g.frame.mask, g.fog, time);
+      seqView.render(renderer, g.frame.bmp, g.frame.mask, g.fog, time, g.frame.maskFade);
     }
     sceneHidden = hidden;
 

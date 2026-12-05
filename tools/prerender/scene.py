@@ -687,9 +687,44 @@ def cloud_sea(name='MarDeNubes', floor=SEA_FLOOR, top_level=SEA_TOP, relief=1.0,
         KEYED['sea_open'] = ab
         ce = nt.new('ShaderNodeAttribute', attribute_name='cerca').outputs['Fac']
         g = nt.math('MULTIPLY', g, nt.math('SUBTRACT', 1.0, nt.math('MULTIPLY', ab.outputs[0], nt.math('SUBTRACT', 1.0, ce))))
+        # Pasillo de vista: con el mar abierto, nada de nube en la cuña entre la cámara y la montaña (unos ±26° en
+        # planta, hasta el eje de la montaña). Los bancos quedan a los lados y al fondo. Una capa fina vista de
+        # canto desde abajo hace de velo y su base plana corta la montaña con una línea: aquí se aplana del todo.
+        cx, cy = nt.new('ShaderNodeValue'), nt.new('ShaderNodeValue')
+        KEYED['sea_cam'] = (cx, cy)
+        ca = nt.new('ShaderNodeCombineXYZ')
+        nt.link(cx.outputs[0], ca.inputs['X'])
+        nt.link(cy.outputs[0], ca.inputs['Y'])
+        A = ca.outputs[0]
+        pa = nt.vmath('SUBTRACT', nt.vmath('MULTIPLY', pos, (1.0, 1.0, 0.0)), A)   # cámara → punto
+        ba = nt.vmath('SCALE', A, scale=-1.0)                                         # cámara → eje de la montaña
+        cosang = nt.vmath('DOT_PRODUCT', nt.vmath('NORMALIZE', pa), nt.vmath('NORMALIZE', ba))
+        t = nt.math('DIVIDE', nt.vmath('DOT_PRODUCT', pa, ba), nt.math('MAXIMUM', nt.vmath('DOT_PRODUCT', ba, ba), 1.0))
+        wedge = nt.math('MULTIPLY', nt.smooth(cosang, math.cos(math.radians(34)), math.cos(math.radians(24))),
+                        nt.smooth(t, 1.08, 0.92))
+        # el pasillo entra muy poco a poco, del 44 % al 70 %: antes alguna nube puede tapar un trozo de montaña; desde
+        # el 70 %, despejado
+        corr = nt.new('ShaderNodeValue')
+        corr.outputs[0].default_value = 0.0
+        KEYED['sea_corr'] = corr
+        wedge = nt.math('MULTIPLY', wedge, corr.outputs[0])
+        g = nt.math('MULTIPLY', g, nt.math('SUBTRACT', 1.0, nt.math('MULTIPLY', ab.outputs[0], wedge)))
+        # Aplanada, la capa no desaparece del todo: queda una lámina que de canto sigue velando la cima. En el
+        # pasillo y junto a la montaña se quita también su densidad (solo con la posición: dentro del volumen no
+        # hay atributos de malla).
+        rr = nt.vmath('LENGTH', nt.vmath('MULTIPLY', pos, (1.0, 1.0, 0.0)))
+        clear = nt.math('MAXIMUM', wedge, nt.smooth(rr, 3400.0, 1600.0))
+        KEYED['sea_density'] = nt.math('SUBTRACT', 1.0, nt.math('MULTIPLY', ab.outputs[0], clear))
     if cover >= 1.0 and not (name == 'MarDeNubes' and args.open_keys):
         g = nt.val(1.0)
     bk = nt.new('ShaderNodeAttribute', attribute_name='banco').outputs['Fac']
+    if name == 'MarDeNubes' and args.open_keys:
+        # el banco seguro del mar solo hace falta en el cambio de tramo (0,25, mar aún cerrado): con el mar abierto
+        # quedaría en la ladera sur, justo en la línea de vista a la cima desde abajo, como un velo de base plana
+        bon = nt.new('ShaderNodeValue')
+        bon.outputs[0].default_value = 1.0
+        KEYED['sea_bank'] = bon
+        bk = nt.math('MULTIPLY', bk, bon.outputs[0])
     g = nt.math('MAXIMUM', g, bk)
     bkalt = nt.new('ShaderNodeAttribute', attribute_name='bancoalt').outputs['Fac']
     h = nt.math('MAXIMUM', h, bkalt)
@@ -718,6 +753,8 @@ def cloud_sea(name='MarDeNubes', floor=SEA_FLOOR, top_level=SEA_TOP, relief=1.0,
     vol = nt.new('ShaderNodeVolumeScatter')
     vol.inputs['Color'].default_value = (1.0, 1.0, 1.0, 1.0)
     vol.inputs['Density'].default_value = 0.03
+    if name == 'MarDeNubes' and 'sea_density' in KEYED:
+        nt.link(nt.math('MULTIPLY', KEYED.pop('sea_density'), 0.03), vol.inputs['Density'])
     vol.inputs['Anisotropy'].default_value = 0.72
     if args.below or args.sun_keys:
         # Vista desde abajo, la base de una nube gruesa se ve gris claro: la luz que la atraviesa de arriba se imita
@@ -738,7 +775,10 @@ def cloud_sea(name='MarDeNubes', floor=SEA_FLOOR, top_level=SEA_TOP, relief=1.0,
     except Exception:
         pass
     try:
-        mat.cycles.homogeneous_volume = True
+        # (con la densidad del pasillo la del mar abierto ya no es uniforme)
+        mat.cycles.homogeneous_volume = not (name == 'MarDeNubes' and args.open_keys)
+        if name == 'MarDeNubes' and args.open_keys:
+            KEYED['sea_mat'] = mat   # con el mar cerrado la densidad sí es uniforme: se marca por fotograma
     except Exception:
         pass
     me.materials.append(mat)
@@ -956,6 +996,11 @@ scene.cycles.dicing_camera = dice_cam
 scene.cycles.offscreen_dicing_scale = 4.0
 
 
+def setv(sock, v):
+    if abs(sock.default_value - v) > 1e-6:
+        sock.default_value = v
+
+
 def set_frame(i):
     s = CAM['samples'][i]
     pos, target, sun = to_b(s['pos']), to_b(s['target']), to_b(s['sun'])
@@ -966,15 +1011,33 @@ def set_frame(i):
     sky.sun_rotation = math.atan2(sun.x, sun.y)
     p = s['p']
     if 'sea_cover' in KEYED:
+        # Solo se escribe lo que cambia: cualquier asignación (aunque sea el mismo valor) marca el material como
+        # modificado y Cycles vuelve a desplazar y a montar el mar de nubes entero en ese fotograma.
         node, quant = KEYED['sea_cover']
         c = keyed(args.open_keys, p, 1.0)
-        node.outputs[0].default_value = -1.0 if c >= 0.999 else float(np.interp(1.0 - c, np.linspace(0, 1, 101), quant))
-        KEYED['sea_open'].outputs[0].default_value = max(0.0, min(1.0, (1.0 - c) / 0.48))
+        ab = max(0.0, min(1.0, (1.0 - c) / 0.48))
+        setv(node.outputs[0], -1.0 if c >= 0.999 else float(np.interp(1.0 - c, np.linspace(0, 1, 101), quant)))
+        setv(KEYED['sea_open'].outputs[0], ab)
+        if 'sea_mat' in KEYED:
+            # cerrado, la densidad es uniforme (más rápido); abierto, varía con el pasillo y la cercanía a la montaña
+            try:
+                if KEYED['sea_mat'].cycles.homogeneous_volume != (c >= 0.999):
+                    KEYED['sea_mat'].cycles.homogeneous_volume = c >= 0.999
+            except Exception:
+                pass
+        setv(KEYED['sea_bank'].outputs[0], 1.0 if c >= 0.999 else 0.0)
+        _k = max(0.0, min(1.0, (p - 0.44) / 0.26))
+        setv(KEYED['sea_corr'].outputs[0], _k * _k * (3 - 2 * _k))
+        if ab > 0.0:
+            # el pasillo solo cuenta con el mar abierto (va multiplicado por ab)
+            cx, cy = KEYED['sea_cam']
+            setv(cx.outputs[0], pos.x)
+            setv(cy.outputs[0], pos.y)
     if 'sunmix' in KEYED:
         w = keyed(args.sun_keys, p, 1.0)
-        KEYED['sunmix'].inputs['Fac'].default_value = 1.0 - w
+        setv(KEYED['sunmix'].inputs['Fac'], 1.0 - w)
         for g in KEYED.get('glow', []):
-            g.inputs['Strength'].default_value = 0.03 * 0.6 * args.overcast * (1.0 - w)
+            setv(g.inputs['Strength'], 0.03 * 0.6 * args.overcast * (1.0 - w))
 
 
 # ── render ───────────────────────────────────────────────────────────────────

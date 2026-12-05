@@ -53,19 +53,22 @@ for (const height of [srcH, 720].filter((h, i, a) => h <= srcH && a.indexOf(h) =
   console.log(`${chunk} ${width}×${height}: ${indices.length} fotogramas, ${(bytes / 1048576).toFixed(1)} MB (${(bytes / indices.length / 1024).toFixed(0)} KB de media)`);
 }
 
-// máscaras de nube: solo si están todas (si falta alguna, la nube no se mueve en ese tramo)
+// máscaras de nube: las que haya seguidas desde el primer fotograma (ladera y valle solo las tienen con el mar de
+// nubes cerrado); la web no pide máscara a partir de masks.count
 let masks;
-if (existsSync(MASKS) && indices.every((i) => existsSync(resolve(MASKS, `f${pad(i)}.png`)))) {
+const withMask = existsSync(MASKS) ? indices.findIndex((i) => !existsSync(resolve(MASKS, `f${pad(i)}.png`))) : 0;
+const maskCount = withMask < 0 ? indices.length : withMask;
+if (maskCount > 0) {
   mkdirSync(resolve(OUT, 'mask'), { recursive: true });
   let bytes = 0;
-  indices.forEach((src, j) => {
+  indices.slice(0, maskCount).forEach((src, j) => {
     const out = resolve(OUT, 'mask', `${pad(j)}.webp`);
     execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', resolve(MASKS, `f${pad(src)}.png`), '-vf', `scale=${MASK_W}:${MASK_H}:flags=area`, '-c:v', 'libwebp', '-lossless', '1', out]);
     bytes += statSync(out).size;
   });
-  masks = { width: MASK_W, height: MASK_H, ext: 'webp', bytes };
-  console.log(`máscaras: ${(bytes / 1024).toFixed(0)} KB`);
-} else console.log('sin máscaras completas: la nube no se moverá en este tramo');
+  masks = { width: MASK_W, height: MASK_H, ext: 'webp', bytes, count: maskCount };
+  console.log(`máscaras: ${maskCount} de ${indices.length}, ${(bytes / 1024).toFixed(0)} KB`);
+} else console.log('sin máscaras en este tramo');
 
 // fotogramas en 4K (página de prueba): se muestran al dejar de hacer scroll, si coincide con uno
 const stills = [];

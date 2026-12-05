@@ -15,11 +15,12 @@ interface Manifest {
   p0: number; p1: number; frames: number;
   sets: { width: number; height: number; ext: string; bytes: number }[];
   /** máscara de nube por fotograma (blanco la roca), a baja resolución: mask/NNNN.<ext> */
-  masks?: { width: number; height: number; ext: string };
+  masks?: { width: number; height: number; ext: string; count?: number };
 }
 
 /** Fotograma listo para dibujar. */
-export interface SeqFrame { bmp: ImageBitmap; mask: ImageBitmap | null; key: string }
+/** `maskFade`: peso de la máscara; baja a 0 en los últimos fotogramas que la tienen (ladera: al abrirse el mar). */
+export interface SeqFrame { bmp: ImageBitmap; mask: ImageBitmap | null; maskFade: number; key: string }
 
 /** Blanco de la niebla del bucle y de la portada (#f2f4f6). */
 const FOG = [242, 244, 246];
@@ -83,7 +84,7 @@ class Sequence {
           if (!r.ok) throw new Error(`${this.id}: fotograma ${i} (${r.status})`);
           const blob = await r.blob();
           // la máscara es opcional: sin ella la nube no se mueve, pero el tramo se ve igual
-          const mb = m.masks ? await fetch(`${base}mask/${String(i).padStart(4, '0')}.${m.masks.ext}`).then((x) => (x.ok ? x.blob() : null), () => null) : null;
+          const mb = m.masks && i < (m.masks.count ?? m.frames) ? await fetch(`${base}mask/${String(i).padStart(4, '0')}.${m.masks.ext}`).then((x) => (x.ok ? x.blob() : null), () => null) : null;
           if (this.aborted) break;
           this.blobs[i] = blob;
           this.maskBlobs[i] = mb;
@@ -141,11 +142,13 @@ class Sequence {
     if (c !== this.last) this.dir = c > this.last ? 1 : -1;
     this.last = c;
     this.want(c);
-    if (this.bitmaps.has(c)) return { bmp: this.bitmaps.get(c)!, mask: this.masks.get(c) ?? null, key: `${this.id}${c}` };
+    const n = m.masks?.count ?? m.frames;
+    const fade = (i: number) => (n >= m.frames ? 1 : Math.min(1, Math.max(0, (n - 1 - i) / 18)));
+    if (this.bitmaps.has(c)) return { bmp: this.bitmaps.get(c)!, mask: this.masks.get(c) ?? null, maskFade: fade(c), key: `${this.id}${c}` };
     // un fotograma cercano vale mientras llega el exacto; uno lejano no: mejor la escena en tiempo real
     let best = -1, d = Infinity;
     for (const i of this.bitmaps.keys()) if (Math.abs(i - c) < d) { d = Math.abs(i - c); best = i; }
-    return d <= 6 ? { bmp: this.bitmaps.get(best)!, mask: this.masks.get(best) ?? null, key: `${this.id}${best}` } : null;
+    return d <= 6 ? { bmp: this.bitmaps.get(best)!, mask: this.masks.get(best) ?? null, maskFade: fade(best), key: `${this.id}${best}` } : null;
   }
 }
 

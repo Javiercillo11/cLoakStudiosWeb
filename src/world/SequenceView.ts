@@ -199,14 +199,14 @@ export class SequenceView {
     this.skyRow.needsUpdate = true;
   }
 
-  render(renderer: THREE.WebGPURenderer, image: ImageBitmap, mask: ImageBitmap | null, fog: number, time: number) {
+  render(renderer: THREE.WebGPURenderer, image: ImageBitmap, mask: ImageBitmap | null, fog: number, time: number, maskFade = 1) {
     if (image !== this.lastImage) { this.image.image = image; this.image.needsUpdate = true; this.lastImage = image; }
     if (mask && mask !== this.lastMask) {
       this.mask.image = mask; this.mask.needsUpdate = true; this.lastMask = mask;
       this.u.horizon.value = this.findHorizon(mask);
       this.skyProfile(image, mask);
     }
-    this.u.hasMask.value = mask ? 1 : 0;
+    this.u.hasMask.value = mask ? maskFade : 0;
     this.u.fog.value = fog;
     this.u.time.value = time;
     // la imagen ya está etalonada: sin tone mapping (solo la conversión a sRGB, que deshace la de la textura)

@@ -26,7 +26,8 @@ M=media/prerender
 
 case "$mode" in
   animatic) size=(--width 384 --height 216 --samples 8); stride=6; sfx=-animatic ;;
-  mask) size=(--width 480 --height 270 --mask); stride=1; sfx=-mask ;;
+  # en la CPU: en la GPU (Arc) la escena de ladera y valle con las nubes como superficie se queda sin memoria
+  mask) size=(--width 480 --height 270 --mask --device CPU); stride=1; sfx=-mask ;;
   test) size=(--width 1920 --height 1080 --samples 24); stride=1; sfx=-test ;;
   *) size=(--width 1920 --height 1080 --samples 24); stride=1; sfx="" ;;
 esac
@@ -45,13 +46,19 @@ run() {
   local name=$1 first=$2 last=$3; shift 3
   local dice=$(( (first + last) / 2 ))
   local out=$M/$([ "$name" = cima ] && echo frames || echo "$name")$sfx
+  # Máscaras solo con el mar de nubes cerrado: abierto, la máscara pinta como nube la losa aplanada (cielo y valle
+  # saldrían negros) y cada fotograma rehace el mar entero. La web usa las máscaras que haya al principio del tramo.
+  if [ "$mode" = mask ] && [ "$name" != cima ]; then
+    local shut=$(node -e "const s=require('./$M/$name.json').samples;const i=s.findIndex(x=>x.p>=0.395);console.log((i<0?s.length:i)-1)")
+    [ "$last" -le "$shut" ] || last=$shut
+  fi
   local f0=$(( (first + stride - 1) / stride * stride ))
   [ "$f0" -le "$last" ] || return 0
   local frames="$f0-$last:$stride"
   [ "$mode" = test ] && frames="$dice"
   echo "== $name $first–$last (troceado en $dice)"
   tools/prerender/render.sh --camera "$M/$name.json" --out "$out" --frames "$frames" \
-    --dice-frame "$dice" --skip-existing "${size[@]}" "$@"
+    --dice-frame "$dice" --skip-existing "${size[@]}" "$@" < /dev/null
 }
 segments() { local n=$1 w=$2 a=0 b; while [ $a -lt $n ]; do b=$(( a + w - 1 )); [ $b -ge $n ] && b=$(( n - 1 )); echo "$a $b"; a=$(( b + 1 )); done; }
 
