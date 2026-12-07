@@ -79,7 +79,7 @@
   @media (max-width: 640px) { .altimeter { left: 20px; bottom: 18px; } }
   /* atribución obligatoria de los datos abiertos de swisstopo */
   .credit { position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%); margin: 0; padding: 12px 0; color: var(--dim); font-size: 9px; letter-spacing: 0.1em; white-space: nowrap; opacity: 0.8; }
-  @media (max-width: 640px) { .credit { bottom: 58px; } }
+  @media (max-width: 640px) { .credit { bottom: 66px; } }
   .toggle.sound { right: 124px; }
   .toggle:hover, .toggle:focus-visible { color: inherit; }
   .toggle:focus-visible { outline: 1px solid currentColor; outline-offset: 4px; }

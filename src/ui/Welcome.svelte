@@ -208,10 +208,10 @@
   .hint { margin: 0 0 18px; font-family: var(--font-mono); font-weight: 300; font-size: 10px; letter-spacing: 0.2em; text-indent: 0.2em; text-transform: uppercase; color: var(--dim); }
   .arrow { display: block; animation: nudge 1.9s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
   @keyframes nudge { 0%, 100% { transform: translateY(-4px); opacity: 0.55; } 50% { transform: translateY(7px); opacity: 1; } }
-  .full { position: absolute; left: 50%; bottom: 84px; translate: -50% 0; display: inline-flex; align-items: center; gap: 9px; min-height: 44px; padding: 10px 14px; background: none; border: 1px solid var(--line); color: var(--dim); font: 300 10px var(--font-mono); letter-spacing: 0.2em; text-transform: uppercase; cursor: pointer; transition: opacity var(--fade) ease, transform var(--fade) ease, color 0.3s, border-color 0.3s; }
+  .full { position: absolute; left: 50%; bottom: 84px; translate: -50% 0; display: inline-flex; white-space: nowrap; align-items: center; gap: 9px; min-height: 44px; padding: 10px 14px; background: none; border: 1px solid var(--line); color: var(--dim); font: 300 10px var(--font-mono); letter-spacing: 0.2em; text-transform: uppercase; cursor: pointer; transition: opacity var(--fade) ease, transform var(--fade) ease, color 0.3s, border-color 0.3s; }
   .full:hover, .full:focus-visible { color: inherit; border-color: currentColor; }
   .full:focus-visible { outline: 1px solid currentColor; outline-offset: 4px; }
   /* en móvil la atribución sube (App.svelte): el botón también */
-  @media (max-width: 640px) { .full { bottom: 112px; } }
+  @media (max-width: 640px) { .full { bottom: 120px; } }
   @media (prefers-reduced-motion: reduce) { .arrow { animation: none; } .after { transition: none; } }
 </style>

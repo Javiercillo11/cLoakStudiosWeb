@@ -38,6 +38,8 @@ export const ui = $state({
   phrase: -1,
   reveal: 0,
   phraseOpacity: 0,
+  /** alto del bloque de la frase en px (Phrase.svelte): el contacto se coloca justo debajo */
+  phraseHeight: 0,
   /** altímetro, ya formateado */
   altitude: '',
   /** opacidad del logo en la niebla del bucle */

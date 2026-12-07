@@ -11,7 +11,7 @@
 </script>
 
 <!-- como un titular de revista: el servicio encima, pequeño y espaciado; la frase debajo, grande -->
-<div class="block" style="opacity:{ui.phraseOpacity}" aria-hidden="true">
+<div class="block" style="opacity:{ui.phraseOpacity}" aria-hidden="true" bind:clientHeight={ui.phraseHeight}>
   <p class="service" style="opacity:{serviceIn}">{station?.service ?? ''}</p>
   <p class="phrase">
     {#each letters as ch, i (i)}<span style="opacity:{Math.min(1, Math.max(0, shown - i))}">{ch}</span>{/each}
@@ -20,7 +20,8 @@
 
 <style>
   .block {
-    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: max-content; max-width: min(88vw, 1500px); text-align: center;
+    /* por encima del contacto: la niebla del botón pasa por detrás de la frase */
+    position: absolute; z-index: 1; left: 50%; top: 50%; transform: translate(-50%, -50%); width: max-content; max-width: min(88vw, 1500px); text-align: center;
     font-family: var(--font-serif);
     /* halo del color del fondo: legible sobre nieve y sobre roca sin cajas ni velos */
     text-shadow: 0 0 26px rgba(242, 244, 246, 0.9), 0 0 12px rgba(242, 244, 246, 0.95), 0 0 5px rgba(242, 244, 246, 0.95), 0 0 2px rgba(242, 244, 246, 0.9);

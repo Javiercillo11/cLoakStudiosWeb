@@ -42,7 +42,8 @@
   dd { margin: 0; white-space: nowrap; }
   .tr dd { text-align: right; }
   i { font-style: normal; color: var(--dim); margin-left: 4px; }
-  @media (max-width: 640px) {
+  /* móvil, también en horizontal (poca altura): la columna entera taparía la frase */
+  @media (max-width: 640px), (max-height: 500px) {
     .block { top: 18px; }
     .tl { left: 20px; }
     .tr { right: 20px; }
