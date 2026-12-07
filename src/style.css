@@ -2,7 +2,10 @@
   --white: #ffffff; --snow: #f2f4f6; --ice: #dce1e7; --pearl: #c5cdd7; --neutral: #a0a5b1; --rock: #8793a3; --ink: #252a32;
   --font-sans: 'Inter Variable', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+  /* romana de alto contraste para los títulos de los tramos */
+  --font-serif: 'Cormorant Garamond Variable', 'Cormorant Garamond', Garamond, 'Times New Roman', serif;
   /* tintas del texto sobre la escena: titular, subtítulo, datos y líneas */
+  --t-head: #1f2226; --t-kicker: #474c50;
   --t-title: #343a3f; --t-sub: #51575b; --t-data: #555b60; --t-line: #85898b;
 }
 * { box-sizing: border-box; }

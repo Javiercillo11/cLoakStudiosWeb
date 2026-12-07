@@ -32,6 +32,8 @@ export const ui = $state({
   formT: 0,
   /** «Bienvenido» y la flecha: opacidad (solo al llegar, antes del primer scroll) */
   welcome: 0,
+  /** la animación de la bienvenida está en curso: el scroll queda retenido hasta que acaba (Welcome.svelte) */
+  intro: true,
   /** frase de la estación: índice (−1 = ninguna), letras visibles (0–1) y opacidad */
   phrase: -1,
   reveal: 0,

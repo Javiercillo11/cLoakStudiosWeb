@@ -37,7 +37,9 @@ export class Progress {
       return;
     }
     this.lenis = new Lenis({
-      infinite: true, syncTouch: true, lerp: 0.075, wheelMultiplier: 1.6, touchMultiplier: 1.7, autoRaf: false,
+      // cada clic de rueda avanza un tramo perceptible (≈ 0,005 de vuelta: unos 5 fotogramas de los tramos renderizados) y
+      // frena con suavidad: un lerp más bajo alarga la deceleración final en lugar de pararse en seco
+      infinite: true, syncTouch: true, lerp: 0.05, wheelMultiplier: 3, touchMultiplier: 1.7, autoRaf: false,
       // La cámara nunca se mueve sola: el scroll no puede acumular más recorrido pendiente que un tramo corto.
       // Lo que exceda se descarta, así al soltar la rueda el descenso se detiene enseguida.
       virtualScroll: (e) => {

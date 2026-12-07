@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { mount } from 'svelte';
 import '@fontsource-variable/inter/wght.css';
 import '@fontsource-variable/jetbrains-mono/wght.css';
+import '@fontsource-variable/cormorant-garamond/wght.css';
 import './style.css';
 import { Input } from './core/Input';
 import { params } from './core/params';
@@ -167,10 +168,20 @@ async function boot() {
   const formView = { x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0 };
   /** Sentido vertical de uv en pantalla (1 hacia arriba) para el desplazamiento del fotograma; se ajusta a mano. */
   let overlayUvUp = -1;
-  const frameOverlayCam = (imageAspect: number, sx: number, sy: number, dx: number, dy: number) => {
-    // la cámara del render: la del recorrido (o la del formulario) sin la mirada del cursor ni el giro de la panorámica
-    overlayCam.position.copy(camera.position);
-    overlayCam.lookAt(overlayTarget.copy(target));
+  const framePose: Pose = { x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0 };
+  const frameOverlayCam = (imageAspect: number, sx: number, sy: number, dx: number, dy: number, fp: number, form: boolean) => {
+    // La cámara del render: la del fotograma que se ve (su p exacto, o su t en el formulario), no la del scroll. El
+    // fotograma avanza a saltos y la escena en tiempo real (su profundidad sitúa la bruma y las nubes) tiene que dar
+    // los mismos saltos: con la cámara del scroll la bruma se desliza sobre la imagen y dibuja el bosque desplazado.
+    // Sin la mirada del cursor ni el giro de la panorámica.
+    if (params.cam) { overlayCam.position.copy(camera.position); overlayTarget.copy(target); }
+    else {
+      path.pose(form ? FORM_P : fp, framePose);
+      if (form) formPose(framePose, fp, framePose);
+      overlayCam.position.set(framePose.x, framePose.y, framePose.z);
+      overlayTarget.set(framePose.tx, framePose.ty, framePose.tz);
+    }
+    overlayCam.lookAt(overlayTarget);
     overlayCam.updateMatrixWorld();
     // el fotograma tiene 48° de campo vertical; en pantalla se ve la fracción (sx, sy) desplazada (dx, dy)
     const t = Math.tan((24 * Math.PI) / 180), n = overlayCam.near;
@@ -226,7 +237,11 @@ async function boot() {
   let formRaw = 0, formLocked = false, overlayOn = false;
   const ease = (x: number) => { const v = Math.min(1, Math.max(0, x)); return v * v * v * (v * (v * 6 - 15) + 10); };
   // la apertura del formulario: primero el recorrido va al punto del botón (FORM_P), luego la cámara se retira
-  const FORM_SECONDS = 3, FORM_GLIDE = 0.32;
+  const FORM_SECONDS = 3.6, FORM_GLIDE = 0.25;
+  // Curva del movimiento de cámara: arranque y frenada suaves con el pico de velocidad más bajo posible (1,5× la media;
+  // la quíntica llega a 1,875×). La retirada son 72 fotogramas en ≈ 2,7 s: en el centro avanza ≈ 40 por segundo, uno
+  // por fotograma de pantalla, sin saltarse imágenes.
+  const easeCam = (x: number) => { const v = Math.min(1, Math.max(0, x)); return v * v * (3 - 2 * v); };
   function tick(now: number) {
     debugHooks?.begin();
     const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
@@ -235,12 +250,14 @@ async function boot() {
     if (!params.manual && forcedP === null && document.visibilityState === 'visible' && adaptive.sample(now - last)) resize();
     last = now;
     // Formulario: mientras está abierto el recorrido se detiene y la cámara se retira a una vista panorámica.
-    if (ui.form !== formLocked) { formLocked = ui.form; if (formLocked) progress.lenis?.stop(); else progress.lenis?.start(); }
+    // también durante la animación de la bienvenida (escritura y aparición): no se puede bajar hasta que acaba
+    const lock = ui.form || (ui.intro && ui.entered && !params.nohud);
+    if (lock !== formLocked) { formLocked = lock; if (formLocked) progress.lenis?.stop(); else progress.lenis?.start(); }
     formRaw = Math.min(1, Math.max(0, formRaw + (ui.form ? dt : -dt) / FORM_SECONDS));
     const ft = ease(formRaw);
     if (ui.formT !== ft) ui.formT = ft;
     // recorrido hasta el punto del botón y retirada de la cámara a la panorámica (la animación prerrenderizada)
-    const glide = ease(formRaw / FORM_GLIDE), camT = ease((formRaw - FORM_GLIDE) / (1 - FORM_GLIDE));
+    const glide = easeCam(formRaw / FORM_GLIDE), camT = easeCam((formRaw - FORM_GLIDE) / (1 - FORM_GLIDE));
     progress.update(now, dt);
     input.update(dt);
     const pScroll = forcedP ?? progress.value;
@@ -325,7 +342,7 @@ async function boot() {
       if (g.overlay) {
         // cielo, nubes y bruma en tiempo real con el relieve del render (valle, fondo, formulario y final de la ladera)
         seqView.render(renderer, g.frame.bmp, g.frame.mask, g.fog, time, g.frame.maskFade, compositor.seqTarget, 1 - 0.2 * camT);
-        frameOverlayCam(ia, Math.min(1, sa / ia) / OVERSCAN, Math.min(1, ia / sa) / OVERSCAN, g.dx, g.dy);
+        frameOverlayCam(ia, Math.min(1, sa / ia) / OVERSCAN, Math.min(1, ia / sa) / OVERSCAN, g.dx, g.dy, g.frame.p, g.form);
         compositor.renderOverlay(scene, overlayCam, frame, g.rt, !g.alpha);
       } else seqView.render(renderer, g.frame.bmp, g.frame.mask, g.fog, time, g.frame.maskFade);
     }
@@ -464,6 +481,10 @@ async function boot() {
   ui.entered = true;
   if (params.noenter) ui.gateGone = true; // verificación: sin fundido de portada
   progress.start();
+  // formLocked lo vuelve a parar en el primer frame si la bienvenida aún se está animando
+  formLocked = false;
+  // por si la bienvenida no llega a montarse: el scroll nunca se queda retenido
+  setTimeout(() => (ui.intro = false), 12000);
   document.documentElement.dataset.ready = '1';
 }
 

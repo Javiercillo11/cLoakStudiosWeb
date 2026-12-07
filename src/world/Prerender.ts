@@ -13,6 +13,8 @@ import { CHUNKS, FORM_TURN, FORM_WIDE, SKY_CLEAR, cloudWhite, loopFog, smoothste
 
 interface Manifest {
   p0: number; p1: number; frames: number;
+  /** progreso (o t del formulario) de cada fotograma: la cámara con la que se renderizó */
+  p?: number[];
   sets: { width: number; height: number; ext: string; bytes: number }[];
   /** máscara de nube por fotograma (blanco la roca), a baja resolución: mask/NNNN.<ext> */
   masks?: { width: number; height: number; ext: string; count?: number };
@@ -28,7 +30,8 @@ export interface GpuFrame { frame: SeqFrame; fog: number; dx: number; dy: number
 
 /** Fotograma listo para dibujar. */
 /** `maskFade`: peso de la máscara; baja a 0 en los últimos fotogramas que la tienen (ladera: al abrirse el mar). */
-export interface SeqFrame { bmp: ImageBitmap; mask: ImageBitmap | null; maskFade: number; key: string }
+/** `p`: progreso exacto del fotograma (t en el formulario); las nubes y la bruma en tiempo real usan su cámara. */
+export interface SeqFrame { bmp: ImageBitmap; mask: ImageBitmap | null; maskFade: number; key: string; p: number }
 
 /** Blanco de la niebla del bucle y de la portada (#f2f4f6). */
 const FOG = [242, 244, 246];
@@ -158,11 +161,12 @@ class Sequence {
     this.want(c);
     const n = m.masks?.count ?? m.frames;
     const fade = (i: number) => (n >= m.frames ? 1 : Math.min(1, Math.max(0, (n - 1 - i) / 18)));
-    if (this.bitmaps.has(c)) return { bmp: this.bitmaps.get(c)!, mask: this.masks.get(c) ?? null, maskFade: fade(c), key: `${this.id}${c}` };
+    const at = (i: number) => m.p?.[i] ?? m.p0 + (i / Math.max(1, m.frames - 1)) * (m.p1 - m.p0);
+    if (this.bitmaps.has(c)) return { bmp: this.bitmaps.get(c)!, mask: this.masks.get(c) ?? null, maskFade: fade(c), key: `${this.id}${c}`, p: at(c) };
     // un fotograma cercano vale mientras llega el exacto; uno lejano no: mejor la escena en tiempo real
     let best = -1, d = Infinity;
     for (const i of this.bitmaps.keys()) if (Math.abs(i - c) < d) { d = Math.abs(i - c); best = i; }
-    return d <= 6 ? { bmp: this.bitmaps.get(best)!, mask: this.masks.get(best) ?? null, maskFade: fade(best), key: `${this.id}${best}` } : null;
+    return d <= 6 ? { bmp: this.bitmaps.get(best)!, mask: this.masks.get(best) ?? null, maskFade: fade(best), key: `${this.id}${best}`, p: at(best) } : null;
   }
 }
 
