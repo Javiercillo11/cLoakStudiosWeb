@@ -6,6 +6,7 @@
   import Contact from './Contact.svelte';
   import LoopLogo from './LoopLogo.svelte';
   import Welcome from './Welcome.svelte';
+  import Mist from './Mist.svelte';
   import Phrase from './Phrase.svelte';
   import Form from './Form.svelte';
 
@@ -18,6 +19,10 @@
 
 <div class="hud" class:light={ui.light} class:on={ui.entered}>
   {#if ui.entered}
+    <!-- la niebla de la bienvenida va debajo de todo el texto -->
+    {#if ui.welcome > 0.001 && ui.gateGone}
+      <Mist />
+    {/if}
     {#if ui.data && ui.tel}
       <Readout />
     {/if}
