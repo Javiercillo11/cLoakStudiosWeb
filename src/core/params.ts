@@ -35,6 +35,8 @@ export const params = {
   stub: q.get('stub'),
   /** ?prepass=0 desactiva el pase previo de profundidad de la montaña. */
   prepass: num('prepass'),
+  /** ?lite=0 dibuja la escena completa también bajo los tramos prerrenderizados (para comparar). */
+  lite: num('lite'),
   /** ?noclouds apaga las tres capas de nubes para revisar la montaña sola. */
   noclouds: q.has('noclouds'),
   /** Aspecto. Por defecto, luz natural con el cielo cubierto: sol físico (color y fuerza según su altura), pero cielo,

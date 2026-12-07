@@ -150,6 +150,13 @@ class Sequence {
     for (const [i, bmp] of this.bitmaps) if (Math.abs(i - c) > this.window + 2) { bmp.close(); this.bitmaps.delete(i); this.masks.get(i)?.close(); this.masks.delete(i); }
   }
 
+  /** Deja decodificado el principio, hacia delante: lo primero que se verá al empezar (el giro del formulario). */
+  prime() {
+    if (!this.m || this.bitmaps.has(0) && this.bitmaps.size > this.window / 2) return;
+    this.dir = 1; this.last = 0;
+    this.want(0);
+  }
+
   /** Imagen para el progreso q (o null si no está: entonces se ve la escena en tiempo real). */
   image(q: number): SeqFrame | null {
     const m = this.m;
@@ -233,6 +240,8 @@ export class Prerender {
     // la animación del formulario se descarga al llegar a la estación de contacto
     const f = this.form;
     if ((formT > 0 || (q > 0.8 && q < 0.93)) && !f.started && !f.failed && f.loaded < (f.m?.frames ?? Infinity)) void f.load();
+    // en la estación de contacto, el principio del giro ya decodificado: al pulsar el botón no hay que esperarlo
+    if (formT === 0 && q > 0.84 && q < 0.93) f.prime();
     const formFrame = formT > 0 && this.useGpu ? f.image(formT) : null;
     if (formFrame) {
       const { dx, dy } = this.shift(formFrame.bmp, lx, ly);

@@ -132,7 +132,22 @@ async function boot() {
   const stars = new Stars();
   const village = new Village(terrain, new THREE.MeshStandardNodeMaterial({ color: 0x9aa0a8, roughness: 0.9 }));
   const forest = createForest(terrain, quality.trees);
-  scene.add(stars.object, village.group, forest, createRiver(terrain, noise));
+  const river = createRiver(terrain, noise);
+  scene.add(stars.object, village.group, forest, river);
+
+  // Bajo un tramo prerrenderizado el relieve ya está en la imagen de Blender: de la escena en tiempo real solo hacen
+  // falta el cielo y la profundidad de la montaña (para el cielo y para que las nubes queden detrás de la roca). Ahí
+  // la montaña se dibuja con un material barato (era lo que más tiempo se llevaba) y el pueblo y el río no se dibujan.
+  // Los árboles sí: cuestan poco y la bruma baja tiene que quedar detrás de sus copas, como en el render.
+  const liteMat = new THREE.MeshBasicNodeMaterial({ color: 0xb4bac2 });
+  let lite = false;
+  function setLite(on: boolean) {
+    if (on === lite || params.lite === 0) return;
+    lite = on;
+    (mountain as THREE.Mesh).material = (around as THREE.Mesh).material = on ? liteMat : mat;
+    preMountain.visible = preAround.visible = !on;
+    village.group.visible = river.visible = !on;
+  }
 
   const sun = new THREE.DirectionalLight(0xffffff, 3);
   // el rebote del suelo nevado es blanco pero más débil que el cielo: las caras en sombra caen a gris perla
@@ -335,10 +350,11 @@ async function boot() {
     const g = hidden ? tramos?.gpu : null;
     // la reproyección temporal de las nubes empieza de cero al cambiar de cámara (la del render no lleva la mirada)
     if (!!g?.overlay !== overlayOn) { overlayOn = !!g?.overlay; clouds.reset(); }
-    if (!hidden) { if (sceneHidden) clouds.reset(); compositor.render(scene, camera, frame); }
+    if (!hidden) { setLite(false); if (sceneHidden) clouds.reset(); compositor.render(scene, camera, frame); }
     else if (g && seqView) {
       const ia = g.frame.bmp.width / g.frame.bmp.height, sa = innerWidth / innerHeight;
       seqView.frame(ia, sa, OVERSCAN, g.dx, g.dy);
+      setLite(g.overlay);
       if (g.overlay) {
         // cielo, nubes y bruma en tiempo real con el relieve del render (valle, fondo, formulario y final de la ladera)
         seqView.render(renderer, g.frame.bmp, g.frame.mask, g.fog, time, g.frame.maskFade, compositor.seqTarget, 1 - 0.2 * camT);
