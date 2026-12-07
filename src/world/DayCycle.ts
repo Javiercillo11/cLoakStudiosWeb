@@ -1,7 +1,9 @@
 import * as THREE from 'three/webgpu';
-import { daylight, geoToWorld, keyed, smoothstep, sunAzimuth, sunElevation, wrap01 } from './journey';
+import { clearSky, daylight, geoToWorld, keyed, smoothstep, sunAzimuth, sunElevation, wrap01 } from './journey';
 import { SUN_E0, SUN_EL_MAX, SUN_EL_MIN, sunTransmittance } from './SkyModel';
 import { params } from '../core/params';
+
+const WHITE = new THREE.Color(1, 1, 1), ARCTIC_SKY = new THREE.Color(0.6, 0.6, 0.6), ARCTIC_BOUNCE = new THREE.Color(0.3, 0.33, 0.37);
 
 const xz: [number, number] = [0, 0];
 
@@ -83,6 +85,14 @@ export class DayCycle {
       // relleno contenido: con más ambiente la nieve se va al blanco y pierde el modelado
       this.skyIrradiance.setRGB(0.6, 0.6, 0.6);
       this.groundBounce.setRGB(0.3, 0.33, 0.37);
+    }
+    // cielo cubierto por defecto: en el valle y el fondo, la luz de main (Arctic White) para sus nubes y su bruma
+    const c = params.overcast ? clearSky(p) : 0;
+    if (c > 0) {
+      this.keyColor.lerp(WHITE, c);
+      this.keyIntensity += (sunUp * (0.55 + 0.45 * smoothstep(0, 22, elDeg)) * 3.7 - this.keyIntensity) * c;
+      this.skyIrradiance.lerp(ARCTIC_SKY, c);
+      this.groundBounce.lerp(ARCTIC_BOUNCE, c);
     }
     this.ambientIntensity = 1;
     this.ambientColor.copy(this.skyIrradiance);

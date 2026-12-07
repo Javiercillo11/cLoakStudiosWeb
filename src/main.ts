@@ -24,7 +24,7 @@ import { createRiver } from './world/River';
 import { Stars } from './world/Stars';
 import { Village } from './world/Village';
 import { HoleField } from './world/HoleField';
-import { altitude, fogOverride, loopLogo, setTramos, smoothstep, stationState } from './world/journey';
+import { FORM_P, FORM_TURN, FORM_WIDE, altitude, fogOverride, formPose, loopLogo, setTramos, smoothstep, stationState } from './world/journey';
 import { OVERSCAN, Prerender } from './world/Prerender';
 import { SequenceView } from './world/SequenceView';
 import { Wind } from './audio/Wind';
@@ -164,11 +164,13 @@ async function boot() {
   // que en el fotograma es un desplazamiento de la imagen) con el mismo recorte y desplazamiento que SequenceView
   const overlayCam = new THREE.PerspectiveCamera(48, 1, 2, 90000);
   const overlayTarget = new THREE.Vector3();
+  const formView = { x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0 };
   /** Sentido vertical de uv en pantalla (1 hacia arriba) para el desplazamiento del fotograma; se ajusta a mano. */
   let overlayUvUp = -1;
   const frameOverlayCam = (imageAspect: number, sx: number, sy: number, dx: number, dy: number) => {
-    overlayCam.position.set(pose.x, pose.y, pose.z);
-    overlayCam.lookAt(overlayTarget.set(pose.tx, pose.ty, pose.tz));
+    // la cámara del render: la del recorrido (o la del formulario) sin la mirada del cursor ni el giro de la panorámica
+    overlayCam.position.copy(camera.position);
+    overlayCam.lookAt(overlayTarget.copy(target));
     overlayCam.updateMatrixWorld();
     // el fotograma tiene 48° de campo vertical; en pantalla se ve la fracción (sx, sy) desplazada (dx, dy)
     const t = Math.tan((24 * Math.PI) / 180), n = overlayCam.near;
@@ -221,7 +223,10 @@ async function boot() {
 
   let forcedP: number | null = null, sceneHidden = false;
   // formulario de contacto: avance de la transición (lineal) y si el scroll está retenido
-  let formRaw = 0, formLocked = false;
+  let formRaw = 0, formLocked = false, overlayOn = false;
+  const ease = (x: number) => { const v = Math.min(1, Math.max(0, x)); return v * v * v * (v * (v * 6 - 15) + 10); };
+  // la apertura del formulario: primero el recorrido va al punto del botón (FORM_P), luego la cámara se retira
+  const FORM_SECONDS = 3, FORM_GLIDE = 0.32;
   function tick(now: number) {
     debugHooks?.begin();
     const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
@@ -231,12 +236,15 @@ async function boot() {
     last = now;
     // Formulario: mientras está abierto el recorrido se detiene y la cámara se retira a una vista panorámica.
     if (ui.form !== formLocked) { formLocked = ui.form; if (formLocked) progress.lenis?.stop(); else progress.lenis?.start(); }
-    formRaw = Math.min(1, Math.max(0, formRaw + (ui.form ? dt : -dt) / 2.6));
-    const ft = formRaw * formRaw * formRaw * (formRaw * (formRaw * 6 - 15) + 10);
+    formRaw = Math.min(1, Math.max(0, formRaw + (ui.form ? dt : -dt) / FORM_SECONDS));
+    const ft = ease(formRaw);
     if (ui.formT !== ft) ui.formT = ft;
+    // recorrido hasta el punto del botón y retirada de la cámara a la panorámica (la animación prerrenderizada)
+    const glide = ease(formRaw / FORM_GLIDE), camT = ease((formRaw - FORM_GLIDE) / (1 - FORM_GLIDE));
     progress.update(now, dt);
     input.update(dt);
-    const p = forcedP ?? progress.value;
+    const pScroll = forcedP ?? progress.value;
+    const p = glide > 0 ? pScroll + (FORM_P - pScroll) * glide : pScroll;
     time = params.t ?? time + dt;
     if (progress.wrapped) clouds.reset();
 
@@ -247,20 +255,20 @@ async function boot() {
     clouds.setMotion(progress.velocity);
     terrainShadow.update(renderer, day.keyDir);
     // en el formulario la imagen se oscurece un poco y gana bruma: otro punto del recorrido, el mismo mundo
-    compositor.u.exposure.value = day.exposure * api.exposureScale * (1 - 0.2 * ft);
-    env.haze.value *= 1 + 1.8 * ft;
+    compositor.u.exposure.value = day.exposure * api.exposureScale * (1 - 0.2 * camT);
+    env.haze.value *= 1 + 1.8 * camT;
 
     path.pose(p, pose);
     if (params.cam) { camera.position.set(params.cam[0], params.cam[1], params.cam[2]); target.set(params.cam[3], params.cam[4], params.cam[5]); } else { camera.position.set(pose.x, pose.y, pose.z); target.set(pose.tx, pose.ty, pose.tz); }
-    if (ft > 0 && !params.cam) {
+    if (camT > 0 && !params.cam) {
       // vista panorámica: más lejos y más alta, con un cuarto de giro suave; la montaña entera, de fuera
-      const ang = Math.atan2(pose.z, pose.x) + 0.4 * ft, R = 6900, Y = 1650;
-      camera.position.set(pose.x + (Math.cos(ang) * R - pose.x) * ft, pose.y + (Y - pose.y) * ft, pose.z + (Math.sin(ang) * R - pose.z) * ft);
-      target.set(pose.tx * (1 - ft), pose.ty + (1350 - pose.ty) * ft, pose.tz * (1 - ft));
+      formPose(pose, camT, formView);
+      camera.position.set(formView.x, formView.y, formView.z);
+      target.set(formView.tx, formView.ty, formView.tz);
     }
     camera.lookAt(target);
     // con el panel a la derecha la montaña se va al tercio izquierdo (en pantallas estrechas el panel va encima)
-    if (ft > 0 && innerWidth > 760) camera.rotateY(-0.17 * ft);
+    if (camT > 0 && innerWidth > FORM_WIDE) camera.rotateY(-FORM_TURN * camT);
     // la mirada del cursor se suma como rotación local: girar la cabeza, no moverse
     camera.rotateY((-input.lookX * LOOK_DEG * Math.PI) / 180);
     camera.rotateX((-input.lookY * LOOK_DEG * 0.7 * Math.PI) / 180);
@@ -305,21 +313,22 @@ async function boot() {
     compositor.u.aspect.value = camera.aspect;
     // Mientras un tramo prerrenderizado tapa la pantalla, la escena en tiempo real no se dibuja (la GPU queda libre).
     // Al volver a dibujarla, la reproyección temporal de las nubes empieza de cero.
-    tramos?.update(p, input.lookX, input.lookY, ft);
+    tramos?.update(p, input.lookX, input.lookY, camT);
     const hidden = !!tramos?.covers && forcedP === null;
+    const g = hidden ? tramos?.gpu : null;
+    // la reproyección temporal de las nubes empieza de cero al cambiar de cámara (la del render no lleva la mirada)
+    if (!!g?.overlay !== overlayOn) { overlayOn = !!g?.overlay; clouds.reset(); }
     if (!hidden) { if (sceneHidden) clouds.reset(); compositor.render(scene, camera, frame); }
-    else if (tramos?.gpu && seqView) {
-      const g = tramos.gpu, ia = g.frame.bmp.width / g.frame.bmp.height, sa = innerWidth / innerHeight;
+    else if (g && seqView) {
+      const ia = g.frame.bmp.width / g.frame.bmp.height, sa = innerWidth / innerHeight;
       seqView.frame(ia, sa, OVERSCAN, g.dx, g.dy);
-      if (g.clouds) {
-        // último tramo: la niebla del valle y la masa orográfica, en tiempo real encima del fotograma
-        if (!clouds.overlay) { clouds.overlay = true; clouds.update(p, time); clouds.reset(); }
-        seqView.render(renderer, g.frame.bmp, g.frame.mask, g.fog, time, g.frame.maskFade, compositor.seqTarget);
+      if (g.overlay) {
+        // cielo, nubes y bruma en tiempo real con el relieve del render (valle, fondo, formulario y final de la ladera)
+        seqView.render(renderer, g.frame.bmp, g.frame.mask, g.fog, time, g.frame.maskFade, compositor.seqTarget, 1 - 0.2 * camT);
         frameOverlayCam(ia, Math.min(1, sa / ia) / OVERSCAN, Math.min(1, ia / sa) / OVERSCAN, g.dx, g.dy);
-        compositor.renderOverlay(scene, overlayCam, frame);
+        compositor.renderOverlay(scene, overlayCam, frame, g.rt, !g.alpha);
       } else seqView.render(renderer, g.frame.bmp, g.frame.mask, g.fog, time, g.frame.maskFade);
     }
-    if (!(tramos?.gpu?.clouds && hidden) && clouds.overlay) { clouds.overlay = false; clouds.reset(); }
     sceneHidden = hidden;
 
     // viento: sigue a la altitud, sube al atravesar nubes y con la velocidad del descenso

@@ -163,6 +163,51 @@ export const sunAzimuth = (p: number) => sunAzimuthCurve(wrap01(p)) % 360;
 /** 0 de noche, 1 de día. En este viaje siempre vale 1: el sol no se pone. */
 export const daylight = (p: number) => smoothstep(-6, 4, sunElevation(p));
 
+// ── Cielo ────────────────────────────────────────────────────────────────────
+/**
+ * Paso (p) del cielo cubierto de la cima al de main: dentro del blanco del mar de nubes (cloudWhite), justo donde se
+ * cambia de la cima (render con su cielo) a la ladera (render sin cielo, que lo pone la escena como en el valle y el fondo).
+ */
+export const SKY_CLEAR: readonly [number, number] = [0.245, 0.252];
+/**
+ * Cielo de main (0–1) con el aspecto cubierto por defecto: en la ladera, el valle y el fondo, el de Arctic White (cielo blanco,
+ * luz neutra, imagen monocroma y nubes altas sueltas). Vuelve a cubierto dentro de la niebla del bucle.
+ */
+export function clearSky(p: number) {
+  const q = wrap01(p);
+  if (q < SKY_CLEAR[1]) return smoothstep(SKY_CLEAR[0], SKY_CLEAR[1], q);
+  return 1 - smoothstep(0.972, 0.99, q);
+}
+
+// ── Formulario de contacto ───────────────────────────────────────────────────
+/**
+ * Al abrir el formulario el recorrido va primero a FORM_P (centro de la estación de contacto, donde está el botón)
+ * y desde ahí la cámara se retira a una panorámica de la montaña. Siempre la misma: así está prerrenderizada.
+ */
+export const FORM_P = 0.875;
+/** Giro a la derecha de la panorámica en pantallas anchas (rad): la montaña al tercio izquierdo, el panel a la derecha. */
+export const FORM_TURN = 0.17;
+/** Ventana ancha (px) a partir de la que la panorámica gira: con menos, el panel va encima y la montaña al centro. */
+export const FORM_WIDE = 760;
+/**
+ * Panorámica del formulario a t (0–1): desde la pose del recorrido, más lejos y más alta, con un cuarto de giro suave
+ * alrededor de la montaña. Sin el giro de FORM_TURN (lo pone quien dibuja). Escribe en `out`.
+ */
+export function formPose(
+  pose: { x: number; y: number; z: number; tx: number; ty: number; tz: number },
+  t: number,
+  out: { x: number; y: number; z: number; tx: number; ty: number; tz: number },
+) {
+  const ang = Math.atan2(pose.z, pose.x) + 0.4 * t, R = 6900, Y = 1650;
+  out.x = pose.x + (Math.cos(ang) * R - pose.x) * t;
+  out.y = pose.y + (Y - pose.y) * t;
+  out.z = pose.z + (Math.sin(ang) * R - pose.z) * t;
+  out.tx = pose.tx * (1 - t);
+  out.ty = pose.ty + (1350 - pose.ty) * t;
+  out.tz = pose.tz * (1 - t);
+  return out;
+}
+
 /**
  * Tramos prerrenderizados en Blender (tools/prerender, public/assets/<tramo>): cada uno empieza y acaba con la
  * cámara dentro de una nube, donde se cambia al siguiente sin que se note. El último acaba en la niebla del bucle.
@@ -181,12 +226,12 @@ export const CHUNKS = [
  * cae a un gris oscuro (la nube es muy gruesa); a la vista, dentro de una nube todo es blanco. Sube cuando la cámara
  * ya está metida en la capa y baja al salir. Alturas de la cámara en la escena:
  *   mar de nubes: entra ≈ 2.430 m (0,237), sale por la base de 2.060 m (0,257)
- *   niebla del valle: techo ≈ 680 m, banco seguro donde se cambia de valle a fondo (0,78); se sale hacia 0,795
+ * El cambio de valle a fondo (0,78) no necesita nube: los dos tramos tienen allí la misma cámara y sin cielo
+ * propio, así que es un corte limpio.
  */
 export function cloudWhite(p: number) {
   const q = wrap01(p);
   if (q >= 0.237 && q < 0.26) return q < 0.245 ? smoothstep(0.237, 0.245, q) : q < 0.252 ? 1 : 1 - smoothstep(0.252, 0.26, q);
-  if (q >= 0.765 && q < 0.795) return q < 0.773 ? smoothstep(0.765, 0.773, q) : q < 0.782 ? 1 : 1 - smoothstep(0.782, 0.795, q);
   return 0;
 }
 

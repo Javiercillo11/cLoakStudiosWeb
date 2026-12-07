@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu';
 import { Fn, abs, acos, asin, clamp, dot, float, max, mix, normalize, pow, sign, sqrt, texture3D, uniform, vec2, vec3 } from 'three/tsl';
 import { sstep } from '../core/tsl';
 import type { DayCycle } from './DayCycle';
-import { fogOverride, keyed, wrap01 } from './journey';
+import { clearSky, fogOverride, keyed, wrap01 } from './journey';
 import { SKY_D, SKY_H, SKY_W, buildSky } from './SkyModel';
 import { params } from '../core/params';
 
@@ -36,6 +36,8 @@ export const env = {
   fogColor: uniform(new THREE.Color(1, 1, 1)),
   /** Reloj del viento en segundos. */
   time: uniform(0),
+  /** Con el cielo cubierto por defecto: 1 donde se ve el cielo de main (clearSky en journey.ts). */
+  clear: uniform(0),
 };
 
 // Bruma: aire limpio a mediodía, más densa al alba y de noche.
@@ -75,6 +77,7 @@ export function updateEnv(day: DayCycle, p: number, time: number) {
   const l = LOOP_FOG_LUMINANCE * (0.08 + 0.92 * day.day);
   env.fogColor.value.setRGB(l, l * (1 - 0.012 * day.warmth), l * (1 - 0.028 * day.warmth));
   env.time.value = time;
+  env.clear.value = params.overcast ? clearSky(p) : 1;
 }
 
 /** Cielo sin sol: consulta de la tabla (acimut respecto al sol, elevación con más detalle en el horizonte). */
@@ -97,7 +100,11 @@ export const skyDome: (rd: N) => N = Fn(([rd]: [N]) => {
     const lum = dot(phys, vec3(0.2126, 0.7152, 0.0722)), lumH = dot(horizon, vec3(0.2126, 0.7152, 0.0722));
     // el cenit de un cielo cubierto es tan claro como el horizonte o más; bajo el horizonte, gris perla
     const flat = mix(lum, max(lum, lumH).mul(1.06), 0.7);
-    return vec3(mix(flat, lumH.mul(0.86), sstep(0.0, -0.35, rd.y)));
+    const overcast = vec3(mix(flat, lumH.mul(0.86), sstep(0.0, -0.35, rd.y)));
+    // en el valle y el fondo, el cielo blanco de main (Arctic White)
+    const lumA = mix(float(0.855), float(1.04), pow(max(rd.y, 0.0), 0.6));
+    const arctic = vec3(mix(lumA, float(0.855 * 0.86), sstep(0.0, -0.35, rd.y)));
+    return mix(overcast, arctic, env.clear);
   }
   const el = asin(clamp(rd.y, -1.0, 1.0));
   const v = sign(el).mul(sqrt(abs(el).div(Math.PI / 2))).mul(0.5).add(0.5);
@@ -112,7 +119,7 @@ export const skyColor: (rd: N) => N = Fn(([rd]: [N]) => {
   const mu = max(dot(rd, env.sunDir), 0.0);
   const aureole = pow(mu, 900.0).mul(1.2).add(pow(mu, 120.0).mul(0.12));
   // con el cielo cubierto el disco solar se ve velado, como tras una nube alta
-  const disc = sstep(0.99986, 0.99996, mu).mul(params.overcast ? 4.0 : 14.0);
+  const disc = sstep(0.99986, 0.99996, mu).mul(params.overcast ? mix(float(4.0), float(14.0), env.clear) : 14.0);
   const sun = env.keyColor.mul(env.keyIntensity.mul(0.27)).mul(aureole.add(disc));
   return skyDome(rd).add(sun);
 }) as any;

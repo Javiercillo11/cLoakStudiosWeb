@@ -1,5 +1,5 @@
 // Empaqueta los fotogramas renderizados de un tramo para la web (src/world/Prerender.ts) y public/prueba-cima/.
-// Uso: node tools/prerender/pack.mjs [cima|ladera|valle|fondo] [--preview]
+// Uso: node tools/prerender/pack.mjs [cima|ladera|valle|fondo|form] [--preview]
 //
 // Entrada: media/prerender/<dir>/fNNNN.png          fotogramas (índice = muestra de la cámara del tramo)
 //          media/prerender/<dir>-preview/fNNNN.png  vista previa (con --preview, rellena lo que falte)
@@ -13,7 +13,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, wri
 import { resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '../..');
-const chunk = process.argv.find((a) => ['cima', 'ladera', 'valle', 'fondo'].includes(a)) ?? 'cima';
+const chunk = process.argv.find((a) => ['cima', 'ladera', 'valle', 'fondo', 'form'].includes(a)) ?? 'cima';
 const preview = process.argv.includes('--preview');
 const dirName = chunk === 'cima' ? 'frames' : chunk;
 const R = (...a) => resolve(ROOT, 'media/prerender', ...a);
@@ -37,6 +37,10 @@ const probe = (file) => execFileSync('ffprobe', ['-v', 'error', '-show_entries',
 // la resolución de salida es la del render definitivo si lo hay (la vista previa se escala)
 const [srcW, srcH] = probe(source.get(indices[indices.length - 1]) && existsSync(R(dirName)) && readdirSync(R(dirName)).length ? resolve(R(dirName), readdirSync(R(dirName)).find((f) => f.endsWith('.png'))) : source.get(indices[0]));
 
+// con cielo transparente (valle, fondo y formulario) el webp lleva alfa: la web pone ahí su cielo y sus nubes
+const alpha = execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=pix_fmt', '-of', 'csv=p=0', source.get(indices[0])]).toString().trim().match(/^(rgba|bgra|argb|abgr|ya|yuva|gbrap)/) !== null;
+const pixFmt = alpha ? ['-pix_fmt', 'yuva420p'] : [];
+
 rmSync(OUT, { recursive: true, force: true });
 const sets = [];
 for (const height of [srcH, 720].filter((h, i, a) => h <= srcH && a.indexOf(h) === i)) {
@@ -46,7 +50,7 @@ for (const height of [srcH, 720].filter((h, i, a) => h <= srcH && a.indexOf(h) =
   let bytes = 0;
   indices.forEach((src, j) => {
     const out = resolve(dir, `${pad(j)}.webp`);
-    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', source.get(src), '-vf', `scale=${width}:${height}:flags=lanczos`, '-c:v', 'libwebp', '-quality', String(QUALITY), '-compression_level', '5', out]);
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', source.get(src), '-vf', `scale=${width}:${height}:flags=lanczos`, '-c:v', 'libwebp', ...pixFmt, '-quality', String(QUALITY), '-compression_level', '5', out]);
     bytes += statSync(out).size;
   });
   sets.push({ height, width, ext: 'webp', bytes });
@@ -54,9 +58,10 @@ for (const height of [srcH, 720].filter((h, i, a) => h <= srcH && a.indexOf(h) =
 }
 
 // máscaras de nube: las que haya seguidas desde el primer fotograma (ladera y valle solo las tienen con el mar de
-// nubes cerrado); la web no pide máscara a partir de masks.count
+// nubes cerrado); la web no pide máscara a partir de masks.count. Con alfa no hay nubes en el render: una máscara
+// que quede de un render anterior con nubes aclararía el relieve donde estaban, así que no se usa
 let masks;
-const withMask = existsSync(MASKS) ? indices.findIndex((i) => !existsSync(resolve(MASKS, `f${pad(i)}.png`))) : 0;
+const withMask = alpha ? 0 : existsSync(MASKS) ? indices.findIndex((i) => !existsSync(resolve(MASKS, `f${pad(i)}.png`))) : 0;
 const maskCount = withMask < 0 ? indices.length : withMask;
 if (maskCount > 0) {
   mkdirSync(resolve(OUT, 'mask'), { recursive: true });
@@ -86,6 +91,7 @@ if (chunk === 'cima' && existsSync(STILLS)) {
   }
 }
 
-const ps = indices.map((i) => Math.round(cam.samples[i].p * 1e6) / 1e6);
-writeFileSync(resolve(OUT, 'manifest.json'), JSON.stringify({ p0: ps[0], p1: ps[ps.length - 1], frames: indices.length, p: ps, sets, masks, stills }));
+// la animación del formulario avanza con t, no con p
+const ps = indices.map((i) => Math.round((cam.samples[i].t ?? cam.samples[i].p) * 1e6) / 1e6);
+writeFileSync(resolve(OUT, 'manifest.json'), JSON.stringify({ p0: ps[0], p1: ps[ps.length - 1], frames: indices.length, p: ps, alpha, sets, masks, stills }));
 console.log(`manifest: ${indices.length} fotogramas, p de ${ps[0]} a ${ps[ps.length - 1]}`);

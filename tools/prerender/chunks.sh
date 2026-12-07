@@ -72,23 +72,31 @@ if [ -z "$only" ] || [ "$only" = cima ]; then
   for seg in "141 220" "221 300"; do run cima $seg --crop 1800; if [ "$mode" = test ]; then break; fi; done
   if [ "$mode" != test ]; then for seg in "301 380" "381 456"; do run cima $seg --crop 2400 --step 2; done; fi
 fi
+# Ladera, valle y fondo: solo el relieve y el bosque, sin nubes ni niebla del valle y con el cielo transparente. El cielo,
+# las nubes y la niebla los pone la web en tiempo real encima (como en main). Las nubes de Blender dejaban paredes:
+# los bancos de la niebla del valle alrededor de la cámara y bordes rectos de las capas altas en el cielo.
+CLEAR=(); skip=0
+for a in "${SCENE[@]}"; do
+  if [ $skip -gt 0 ]; then skip=$((skip - 1)); continue; fi
+  case "$a" in --valley-fog) continue ;; --valley-cover) skip=1; continue ;; esac
+  CLEAR+=("$a")
+done
+CLEAR+=(--clouds none --transparent)
 if [ -z "$only" ] || [ "$only" = ladera ]; then
-  while read -r a b; do run ladera $a $b --crop 3400 --step 2 --dice 2 --base-step 2 --crop-auto "${SCENE[@]}"; if [ "$mode" = test ]; then break; fi; done < <(segments 358 40)
+  while read -r a b; do run ladera $a $b --crop 3400 --step 2 --dice 2 --base-step 2 --crop-auto "${CLEAR[@]}"; if [ "$mode" = test ]; then break; fi; done < <(segments 358 40)
 fi
 if [ -z "$only" ] || [ "$only" = valle ]; then
-  while read -r a b; do run valle $a $b --crop 3400 --step 2 --dice 2 --base-step 2 --crop-auto "${SCENE[@]}"; if [ "$mode" = test ]; then break; fi; done < <(segments 281 40)
+  while read -r a b; do run valle $a $b --crop 3400 --step 2 --dice 2 --base-step 2 --crop-auto "${CLEAR[@]}"; if [ "$mode" = test ]; then break; fi; done < <(segments 281 40)
 fi
 if [ -z "$only" ] || [ "$only" = fondo ]; then
-  # La cámara baja al fondo del valle, fuera del recorte: relieve grueso a resolución completa y bosque a su
-  # alrededor. Sin niebla del valle: la cámara pasaría dentro de sus bancos (paredes de nube) y, aplanada bajo el
-  # suelo, a veces la GPU se queda sin memoria al desplazarla y aparece entera alrededor de la cámara. La salida del
-  # banco del cambio de tramo (0,78) la cubre el blanco de la web (cloudWhite) y la niebla del bucle también es suya.
-  FONDO=(); skip=0
-  for a in "${SCENE[@]}"; do
-    if [ $skip -gt 0 ]; then skip=$((skip - 1)); continue; fi
-    case "$a" in --valley-fog) continue ;; --valley-cover) skip=1; continue ;; esac
-    FONDO+=("$a")
-  done
-  while read -r a b; do run fondo $a $b --crop 3400 --step 2 --dice 2 --base-step 1 --forest-near 2500 --crop-auto "${FONDO[@]}"; if [ "$mode" = test ]; then break; fi; done < <(segments 191 40)
+  # La cámara baja al fondo del valle, fuera del recorte: relieve grueso a resolución completa y bosque a su alrededor.
+  while read -r a b; do run fondo $a $b --crop 3400 --step 2 --dice 2 --base-step 1 --forest-near 2500 --crop-auto "${CLEAR[@]}"; if [ "$mode" = test ]; then break; fi; done < <(segments 191 40)
+fi
+# Animación del formulario (solo si se pide: chunks.sh full form): de la estación de contacto a la panorámica.
+# Más ancha que 16:9 (2340 px): en pantallas anchas la web desplaza el encuadre a la derecha (FORM_TURN).
+# (uso: tools/prerender/chunks.sh full form; no entra en «todos»)
+if [ "$only" = form ]; then
+  [ -f $M/form.json ] || $node tools/prerender/formcam.mjs 72 $M/form.json
+  while read -r a b; do run form $a $b --width 2340 --crop 3400 --step 2 --dice 2 --base-step 1 --forest-near 2500 --crop-auto "${CLEAR[@]}"; if [ "$mode" = test ]; then break; fi; done < <(segments 72 36)
 fi
 echo "== fin"

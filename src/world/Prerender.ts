@@ -9,14 +9,22 @@
  * - Antes del primer tramo (niebla del bucle) se queda en su primer fotograma bajo la niebla.
  * - Mientras un tramo tapa la pantalla, la escena en tiempo real no hace falta (`covers`).
  */
-import { CHUNKS, cloudWhite, loopFog, smoothstep, wrap01 } from './journey';
+import { CHUNKS, FORM_TURN, FORM_WIDE, SKY_CLEAR, cloudWhite, loopFog, smoothstep, wrap01 } from './journey';
 
 interface Manifest {
   p0: number; p1: number; frames: number;
   sets: { width: number; height: number; ext: string; bytes: number }[];
   /** máscara de nube por fotograma (blanco la roca), a baja resolución: mask/NNNN.<ext> */
   masks?: { width: number; height: number; ext: string; count?: number };
+  /** cielo transparente: la web pone su cielo, sus nubes y su bruma (valle, fondo y formulario) */
+  alpha?: boolean;
 }
+
+/**
+ * Fotograma que dibuja la GPU. `overlay`: con cielo, nubes y bruma en tiempo real encima (Compositor.renderOverlay);
+ * `rt` 0–1 su peso; `alpha`: el fotograma trae el cielo transparente; `form`: es de la animación del formulario.
+ */
+export interface GpuFrame { frame: SeqFrame; fog: number; dx: number; dy: number; overlay: boolean; rt: number; alpha: boolean; form: boolean }
 
 /** Fotograma listo para dibujar. */
 /** `maskFade`: peso de la máscara; baja a 0 en los últimos fotogramas que la tienen (ladera: al abrirse el mar). */
@@ -30,8 +38,8 @@ const FOG = [242, 244, 246];
  */
 const LOOK_SHIFT = (3 * Math.PI) / 180;
 export const OVERSCAN = 1.1;
-/** Tramos con nubes en tiempo real encima (niebla del valle y masa orográfica del pico). */
-const CLOUD_CHUNKS = new Set(['fondo']);
+/** Campo de visión vertical de los renders (grados). */
+const FOV = 48;
 /**
  * Desplazamiento vertical del dibujo por la mirada (positivo = baja la imagen y se ve más de arriba). Va sesgado hacia
  * arriba: en la cima el pico queda junto al borde superior del render y el margen de la mirada no debe cortarlo.
@@ -53,6 +61,8 @@ class Sequence {
   private decoding = new Set<number>();
   private loading = false;
   private aborted = false;
+  /** generación de descarga: una descarga soltada (release) y vuelta a empezar no deja trabajadores de la anterior */
+  private gen = 0;
   private dir = 1;
   private last = 0;
   loaded = 0;
@@ -66,6 +76,7 @@ class Sequence {
   async load() {
     if (this.loading) return;
     this.loading = true; this.aborted = false;
+    const gen = ++this.gen;
     try {
       const base = `${import.meta.env.BASE_URL}assets/${this.id}/`;
       const m: Manifest = this.m ?? await fetch(`${base}manifest.json`).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); });
@@ -79,7 +90,7 @@ class Sequence {
       for (let step = 16; step >= 1; step >>= 1) for (let i = 0; i < m.frames; i += step) if (!order.includes(i)) order.push(i);
       let next = 0;
       const worker = async () => {
-        while (next < order.length && !this.aborted) {
+        while (next < order.length && !this.aborted && gen === this.gen) {
           const i = order[next++];
           if (this.blobs[i]) continue;
           const r = await fetch(`${base}${this.set!.height}/${String(i).padStart(4, '0')}.${this.set!.ext}`);
@@ -87,7 +98,7 @@ class Sequence {
           const blob = await r.blob();
           // la máscara es opcional: sin ella la nube no se mueve, pero el tramo se ve igual
           const mb = m.masks && i < (m.masks.count ?? m.frames) ? await fetch(`${base}mask/${String(i).padStart(4, '0')}.${m.masks.ext}`).then((x) => (x.ok ? x.blob() : null), () => null) : null;
-          if (this.aborted) break;
+          if (this.aborted || gen !== this.gen) break;
           this.blobs[i] = blob;
           this.maskBlobs[i] = mb;
           this.loaded++;
@@ -99,13 +110,14 @@ class Sequence {
       this.failed = true;
       console.warn(`[espiral] tramo «${this.id}» no disponible; se ve en tiempo real`, e);
     }
-    this.loading = false;
+    if (gen === this.gen) this.loading = false;
   }
 
   /** Suelta todo (tramo lejano): imágenes y archivos. Si se vuelve, se descarga otra vez. */
   release() {
     this.aborted = true;
     this.loading = false;
+    this.gen++;
     for (const bmp of this.bitmaps.values()) bmp.close();
     for (const bmp of this.masks.values()) bmp.close();
     this.bitmaps.clear();
@@ -162,7 +174,9 @@ export class Prerender {
   /** el tramo tapa por completo la escena en tiempo real en este frame */
   covers = false;
   /** Fotograma que dibuja la GPU (SequenceView) en este frame; null si lo dibuja el lienzo 2D o no hay tramo. */
-  gpu: { frame: SeqFrame; fog: number; dx: number; dy: number; clouds: boolean } | null = null;
+  gpu: GpuFrame | null = null;
+  /** animación del formulario de contacto (tools/prerender/formcam.mjs), con t en lugar de p */
+  readonly form: Sequence;
 
   constructor(lowMemory: boolean) {
     const c = this.canvas;
@@ -171,6 +185,7 @@ export class Prerender {
     c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;display:block;pointer-events:none;visibility:hidden';
     document.getElementById('scene')!.after(c);
     this.seqs = CHUNKS.map((k) => new Sequence(k.id, k.from, k.to, lowMemory ? 10 : 24));
+    this.form = new Sequence('form', 0, 1, lowMemory ? 10 : 24);
     this.resize();
     addEventListener('resize', () => this.resize());
   }
@@ -203,36 +218,62 @@ export class Prerender {
   }
 
   /**
-   * Dibuja el frame. `p` es el progreso, `lookX/lookY` la mirada del cursor (±1) y `hide` 0–1 retira los tramos
-   * (formulario abierto).
+   * Dibuja el frame. `p` es el progreso, `lookX/lookY` la mirada del cursor (±1) y `formT` 0–1 el avance de la
+   * animación del formulario (la cámara se retira a la panorámica); sin sus fotogramas, los tramos se retiran y se ve
+   * la escena en tiempo real.
    */
-  update(p: number, lookX: number, lookY: number, hide: number) {
+  update(p: number, lookX: number, lookY: number, formT: number) {
     const q = wrap01(p), i = this.at(q);
     if (i >= 0) this.schedule(i, q);
-    const cur = i >= 0 ? this.seqs[i].image(q > 0.97 ? 0 : q) : null;
-    // fundido de cambio: los últimos SWAP de un tramo funden con el principio del siguiente (o con la escena)
-    let next: ReturnType<Sequence['image']> = null, mix = 0;
-    if (i >= 0 && q <= 0.97) {
-      const s = this.seqs[i], end = Math.min(s.to, s.m ? s.m.p1 : s.to);
-      // el último tramo acaba en la niebla del bucle, que ya tapa todo: no funde con la escena en tiempo real
-      mix = i === this.seqs.length - 1 && end >= 0.97 - 1e-6 ? 0 : smoothstep(end - 2 * SWAP, end, q);
-      if (mix > 0 && end === s.to && i + 1 < this.seqs.length) next = this.seqs[i + 1].image(s.to);
-    }
-    const show = 1 - hide;
-    const alpha = cur ? (next ? 1 : 1 - mix) : 0;
-    this.covers = !!cur && alpha >= 1 && show >= 1;
-    const fog = q > 0.97 ? 1 : Math.max(loopFog(q), cloudWhite(q));
     const lx = Math.round(lookX * 200) / 200, ly = Math.round(lookY * 200) / 200;
-    // Un solo fotograma que tapa la pantalla: lo dibuja la GPU (con las nubes en movimiento). Los fundidos de
-    // cambio de tramo y con la escena, cortos y dentro de la nube, van por el lienzo 2D.
-    if (this.covers && !next && this.useGpu) {
-      const { dx, dy } = this.shift(cur!.bmp, lx, ly);
-      // en el último tramo, la niebla del valle y la masa orográfica van en tiempo real sobre el render
-      this.gpu = { frame: cur!, fog, dx, dy, clouds: CLOUD_CHUNKS.has(this.seqs[i].id) && q <= 0.97 };
+    // la animación del formulario se descarga al llegar a la estación de contacto
+    const f = this.form;
+    if ((formT > 0 || (q > 0.8 && q < 0.93)) && !f.started && !f.failed && f.loaded < (f.m?.frames ?? Infinity)) void f.load();
+    const formFrame = formT > 0 && this.useGpu ? f.image(formT) : null;
+    if (formFrame) {
+      const { dx, dy } = this.shift(formFrame.bmp, lx, ly);
+      // en pantallas anchas la panorámica gira a la derecha (FORM_TURN): el render es más ancho y se desplaza el encuadre
+      const ia = formFrame.bmp.width / formFrame.bmp.height;
+      const turn = innerWidth > FORM_WIDE ? Math.tan(FORM_TURN * formT) / (2 * Math.tan((FOV / 2) * Math.PI / 180) * ia) : 0;
+      this.covers = true;
+      this.gpu = { frame: formFrame, fog: 0, dx: dx + turn, dy, overlay: true, rt: 1, alpha: true, form: true };
       this.canvas.style.visibility = 'hidden';
       this.drawnKey = '';
       return;
     }
+    const cur = i >= 0 ? this.seqs[i].image(q > 0.97 ? 0 : q) : null;
+    const curAlpha = i >= 0 && !!this.seqs[i].m?.alpha;
+    // fundido de cambio: los últimos SWAP de un tramo funden con el principio del siguiente (o con la escena). Hacia
+    // y entre los tramos de cielo transparente no hay fundido: la ladera y el valle son un mismo render (el corte no
+    // se ve) y el cambio al fondo ocurre dentro de la niebla del valle.
+    let next: ReturnType<Sequence['image']> = null, mix = 0;
+    if (i >= 0 && q <= 0.97) {
+      const s = this.seqs[i], end = Math.min(s.to, s.m ? s.m.p1 : s.to);
+      const nextSeq = this.seqs[i + 1];
+      const cut = curAlpha || (end === s.to && !!nextSeq?.m?.alpha);
+      // el último tramo acaba en la niebla del bucle, que ya tapa todo: no funde con la escena en tiempo real
+      mix = cut || (i === this.seqs.length - 1 && end >= 0.97 - 1e-6) ? 0 : smoothstep(end - 2 * SWAP, end, q);
+      if (mix > 0 && end === s.to && nextSeq) next = nextSeq.image(s.to);
+    }
+    const show = 1 - formT;
+    const alpha = cur ? (next ? 1 : 1 - mix) : 0;
+    this.covers = !!cur && alpha >= 1 && show >= 1;
+    const fog = q > 0.97 ? 1 : Math.max(loopFog(q), cloudWhite(q));
+    // Un solo fotograma que tapa la pantalla: lo dibuja la GPU (con las nubes en movimiento). Los fundidos de
+    // cambio de tramo y con la escena, cortos y dentro de la nube, van por el lienzo 2D.
+    if (this.covers && !next && this.useGpu) {
+      const { dx, dy } = this.shift(cur!.bmp, lx, ly);
+      const id = this.seqs[i].id;
+      // cielo, nubes y bruma en tiempo real en los tramos sin cielo (ladera, valle y fondo); un render de la ladera
+      // con su cielo (el pack antiguo) lo cambia por el de la escena desde SKY_CLEAR
+      const rt = curAlpha ? 1 : id === 'ladera' ? smoothstep(SKY_CLEAR[0], SKY_CLEAR[1], q) : 0;
+      this.gpu = { frame: cur!, fog, dx, dy, overlay: rt > 0 && q <= 0.97, rt, alpha: curAlpha, form: false };
+      this.canvas.style.visibility = 'hidden';
+      this.drawnKey = '';
+      return;
+    }
+    // sin la GPU, un fotograma de cielo transparente va encima de la escena en tiempo real
+    if (curAlpha) this.covers = false;
     this.gpu = null;
     const visible = show > 0 && !!cur && alpha > 0.001;
     this.canvas.style.visibility = visible ? 'visible' : 'hidden';
@@ -242,6 +283,7 @@ export class Prerender {
     const key = `${cur.key}|${next?.key ?? ''}|${mix.toFixed(3)}|${fog.toFixed(3)}|${lx}|${ly}`;
     if (key === this.drawnKey) return;
     this.drawnKey = key;
+    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     this.draw(cur.bmp, 1, lx, ly);
     if (next) this.draw(next.bmp, mix, lx, ly);
     if (fog > 0) { this.ctx.globalAlpha = 1; this.ctx.fillStyle = `rgba(${FOG.join(',')},${fog})`; this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height); }

@@ -1,7 +1,7 @@
 // @ts-nocheck — TSL: los tipos de @types/three no cubren las cadenas de nodos; la lógica tipada vive fuera de los shaders.
 import * as THREE from 'three/webgpu';
 import {
-  Fn, dot, exp, float, fract, getViewPosition, length, max, mix, normalize, renderOutput, screenCoordinate, sin,
+  Fn, dot, exp, float, fract, getViewPosition, length, max, min, mix, normalize, renderOutput, screenCoordinate, sin,
   texture, textureSize, uniform, uv, vec2, vec3, vec4, floor, abs, pow, clamp, convertToTexture, sRGBTransferOETF,
 } from 'three/tsl';
 import { sstep } from '../core/tsl';
@@ -25,6 +25,7 @@ export class Compositor {
   /** Fotograma prerrenderizado (SequenceView) sobre el que se dibujan las nubes en tiempo real (`renderOverlay`). */
   readonly seqTarget: THREE.RenderTarget;
   private cloudNode: N;
+  private grade: Record<'rayleigh' | 'split' | 'saturation' | 'contrast', [number, number]> | null = null;
   bloomNode: N;
   readonly u = {
     projInv: uniform(new THREE.Matrix4()),
@@ -55,8 +56,19 @@ export class Compositor {
     sunUv: uniform(new THREE.Vector2(0.5, 0.5)),
     flare: uniform(0),
     aspect: uniform(1),
-    /** 1: solo las nubes en tiempo real, encima del fotograma prerrenderizado de seqTarget. */
+    /**
+     * 1: sobre el fotograma prerrenderizado de seqTarget. Donde el fotograma tiene relieve se ve el render con la
+     * bruma y las nubes en tiempo real delante; donde es transparente (el cielo), la escena en tiempo real entera.
+     */
     overlay: uniform(0),
+    /** peso del tiempo real sobre el fotograma (0–1): el final de la ladera funde su cielo con el de la escena */
+    rt: uniform(1),
+    /** 1: el fotograma es opaco (lleva su cielo): el cielo en tiempo real va donde la escena ve cielo, con peso rt */
+    seqOpaque: uniform(0),
+    /** espesor de la bruma en tiempo real sobre el relieve del render (0 = ninguna, 1 = la de la escena) */
+    seqHaze: uniform(1),
+    /** 1: el fotograma se etalona aquí como la escena (saturación y contraste): los tramos sin cielo propio */
+    seqGrade: uniform(0),
   };
 
   constructor(private renderer: THREE.WebGPURenderer, private clouds: Clouds, hudTexture: THREE.Texture) {
@@ -71,6 +83,8 @@ export class Compositor {
     if (params.arctic) { u.saturation.value = 0; u.rayleigh.value = 0; u.split.value = 0; u.contrast.value = 1.12; }
     // cielo cubierto: sin la bruma azul de Rayleigh ni el tinte frío de las sombras; el color que queda es el del sol
     if (params.overcast) { u.rayleigh.value = 0; u.split.value = 0; u.saturation.value = 0.7; u.contrast.value = 1.1; }
+    // etalonaje del cielo cubierto y el de main, Arctic White (valle y fondo, env.clear): se mezclan en cada frame (draw)
+    this.grade = params.overcast ? { rayleigh: [0, 0], split: [0, 0], saturation: [0.7, 0], contrast: [1.1, 1.12] } : null;
     const sceneNode = texture(this.sceneTarget.texture);
     const depthNode = texture(this.sceneTarget.depthTexture);
     this.cloudNode = texture(clouds.texture);
@@ -127,10 +141,27 @@ export class Compositor {
       const cloudCol = sunLight.mul(cloud.r).add(ambLight.mul(cloud.g));
       // los rayos solares restan luz en las columnas de sombra: nunca por debajo de cero
       col.assign(max(col.mul(cloud.a).add(cloudCol), vec3(0.0)));
-      // sobre un fotograma prerrenderizado: aquí solo queda el color propio de la nube; su cobertura va en alfa y la
-      // mezcla con el fotograma se hace ya en pantalla (finish)
-      const cov = float(1.0).sub(cloud.a).clamp(0.0, 1.0);
-      col.assign(mix(col, cloudCol.div(max(cov, 0.02)), u.overlay));
+      // Sobre un fotograma prerrenderizado: donde tiene relieve, aquí solo queda lo que va delante de él (bruma y
+      // nubes); su cobertura va en alfa y la mezcla con el fotograma se hace ya en pantalla (finish). La distancia de
+      // la bruma es la más corta de un entorno de 3 px: en la silueta, donde la escena ve cielo pero el render roca,
+      // la roca no se blanquea.
+      const seqA = seqNode.sample(uvN).a;
+      const nearDist = dist.toVar();
+      const px3 = vec2(3.0).div(vec2(textureSize(depthNode)));
+      for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const o = uvN.add(px3.mul(vec2(ox, oy)));
+        const dd = depthNode.sample(o).r;
+        nearDist.assign(min(nearDist, dd.greaterThanEqual(0.999999).select(float(60000.0), length(getViewPosition(o, dd, u.projInv)))));
+      }
+      const hazeK = float(1.0).sub(exp(fogT.dot(vec3(1 / 3)).max(1e-6).log().mul(nearDist.div(max(dist, 1.0))))).clamp(0.0, 1.0);
+      // transmitancia de la bruma hasta la roca del render (escalada a su distancia) y la de bruma más nube
+      const hazeT = pow(float(1.0).sub(hazeK).max(1e-6), u.seqHaze);
+      const T = mix(float(1.0), hazeT.mul(cloud.a), u.rt);
+      const L = hazeColor(rd).mul(float(1.0).sub(hazeT)).mul(cloud.a).add(cloudCol).mul(u.rt);
+      const A = float(1.0).sub(T).clamp(0.0, 1.0);
+      // peso del render en este píxel: su alfa y, si es opaco, su cielo se va donde la escena ve cielo
+      const eff = seqA.mul(mix(float(1.0), float(1.0).sub(u.rt), isSky.select(1.0, 0.0).mul(u.seqOpaque))).mul(u.overlay);
+      col.assign(mix(col, L.div(max(A, 0.02)), eff));
 
       // niebla del bucle: cubre la imagen por completo en p = 0 y p = 1
       const ov = env.fogOverride;
@@ -159,7 +190,7 @@ export class Compositor {
       const flare = ghost(1.45, 0.05, 0.05).add(ghost(1.9, 0.11, 0.028)).add(ghost(0.62, 0.022, 0.06));
       col.addAssign(env.keyColor.mul(flare).mul(sunVis));
       // ?view=depth sobre un fotograma: la profundidad de la escena a medias con él (para comprobar el encaje)
-      return vec4(col, mix(float(1.0), view.equal(3.0).select(float(0.5), view.equal(4.0).select(float(1.0), cov)), u.overlay));
+      return vec4(col, mix(float(1.0), view.equal(3.0).select(float(0.5), view.equal(4.0).select(float(1.0), A)), eff));
     });
 
     // el compuesto HDR se guarda en una textura: de ahí salen el bloom y la imagen final
@@ -202,7 +233,10 @@ export class Compositor {
       const uvN = uv();
       const display = aa.rgb.toVar();
       // nubes en tiempo real sobre el fotograma prerrenderizado (que ya trae su etalonaje, viñeta y niebla)
-      const seq = sRGBTransferOETF(seqNode.sample(uvN).rgb);
+      const seqRaw = sRGBTransferOETF(seqNode.sample(uvN).rgb.max(0.0));
+      // los tramos transparentes salen de Blender con su color: aquí reciben el mismo etalonaje que la escena
+      const seqC = pow(seqRaw, vec3(mix(float(1.0), u.contrast, u.seqGrade)));
+      const seq = mix(vec3(dot(seqC, vec3(0.2126, 0.7152, 0.0722))), seqC, mix(float(1.0), u.saturation, u.seqGrade));
       display.assign(mix(display, mix(seq, display, hdrTex.sample(uvN).a), u.overlay));
       const own = float(1.0).sub(u.overlay);
       // viñeta ligera
@@ -231,8 +265,11 @@ export class Compositor {
    * profundidad sitúa las nubes delante o detrás de la montaña), pero de ella solo se ven las nubes. `camera` tiene
    * que encuadrar como el fotograma.
    */
-  renderOverlay(scene: THREE.Scene, camera: THREE.PerspectiveCamera, frame: number) {
+  renderOverlay(scene: THREE.Scene, camera: THREE.PerspectiveCamera, frame: number, rt = 1, opaque = false) {
     this.u.overlay.value = 1;
+    this.u.rt.value = rt;
+    this.u.seqOpaque.value = opaque ? 1 : 0;
+    this.u.seqGrade.value = opaque ? 0 : 1;
     this.draw(scene, camera, frame);
   }
 
@@ -243,6 +280,7 @@ export class Compositor {
 
   private draw(scene: THREE.Scene, camera: THREE.PerspectiveCamera, frame: number) {
     const r = this.renderer, u = this.u;
+    if (this.grade) for (const [k, [a, b]] of Object.entries(this.grade)) u[k as keyof typeof this.grade].value = a + (b - a) * env.clear.value;
     u.projInv.value.copy(camera.projectionMatrixInverse);
     u.camWorld.value.copy(camera.matrixWorld);
     u.camPos.value.setFromMatrixPosition(camera.matrixWorld);

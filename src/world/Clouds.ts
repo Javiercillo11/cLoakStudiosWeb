@@ -8,7 +8,7 @@ import { sstep } from '../core/tsl';
 import type { NoiseSet } from './Noise';
 import { HOLE_SPAN, type HoleField } from './HoleField';
 import { env } from './Atmosphere';
-import { keyed, wrap01 } from './journey';
+import { clearSky, keyed, wrap01 } from './journey';
 import type { Terrain } from './Terrain';
 import type { TerrainShadow } from './Shadows';
 import { params } from '../core/params';
@@ -20,6 +20,8 @@ export const LAYER = { FOG: 0, SEA: 1, HIGH: 2 } as const;
 // Mar de nubes: los mismos niveles que en el prerrender de Blender (tools/prerender/scene.py, SEA_FLOOR/SEA_TOP).
 export const SEA_BASE = 2060;
 export const SEA_TOP = 2250;
+/** Techo del mar de nubes de main: en el valle y el fondo (clearSky) las nubes son todas en tiempo real y vuelven a él. */
+const SEA_TOP_CLEAR = 2540;
 export const HIGH_BASE = 2880;
 export const HIGH_TOP = 4000;
 /** Las torres de cúmulo pueden levantar el techo de una capa hasta este factor de su espesor. */
@@ -37,7 +39,8 @@ const coverSea = keyed([[0, 0.9], [0.395, 0.9], [0.43, 0.52], [0.47, 0.26], [0.8
 const coverHighClear = keyed([[0, 0.62], [0.1, 0.5], [0.25, 0.36], [0.6, 0.3], [0.85, 0.34], [0.95, 0.6], [1, 0.62]]);
 // cielo cubierto: las nubes altas cierran el cielo en todo el descenso (desde abajo se ve techo de nube, no azul)
 const coverHighOvercast = keyed([[0, 0.62], [0.1, 0.58], [0.2, 0.72], [0.4, 0.8], [0.85, 0.8], [0.95, 0.7], [1, 0.62]]);
-const coverHigh = params.overcast ? coverHighOvercast : coverHighClear;
+// (con el cielo cubierto por defecto, en el valle y el fondo las nubes altas de main: clearSky)
+const coverHigh = (q: number) => params.overcast ? coverHighOvercast(q) + (coverHighClear(q) - coverHighOvercast(q)) * clearSky(q) : coverHighClear(q);
 // masa orográfica: nube pegada a la cara de sotavento del pico. Solo cuando la cámara ya está por debajo y lejos.
 const orographic = keyed([[0, 0], [0.44, 0], [0.52, 0.85], [0.8, 1], [0.9, 0.7], [1, 0]]);
 // de día la niebla del valle son bancos sueltos; al caer la tarde se cierra
@@ -87,11 +90,7 @@ export class Clouds {
     shafts: uniform(0.16),
     /** Fuerza de la masa orográfica, 0–1. */
     orographic: uniform(0),
-    /** 1 normal; 0 sobre un tramo prerrenderizado: el mar de nubes ya está en el render, solo queda su masa orográfica. */
-    seaOn: uniform(1),
   };
-  /** Sobre un tramo prerrenderizado (último tramo): sin mar de nubes ni nubes altas, que ya están en el render. */
-  overlay = false;
   // por capa: [base, techo, escala del ruido (1/m), densidad (1/m)]
   readonly layerA = [new THREE.Vector4(0, 420, 1 / 2600, 0.012), new THREE.Vector4(SEA_BASE, SEA_TOP, 1 / 4200, 0.045), new THREE.Vector4(HIGH_BASE, HIGH_TOP, 1 / 5200, 0.016)];
   // por capa: [cobertura, sigue el terreno, fuerza del detalle, pasos]
@@ -157,7 +156,6 @@ export class Clouds {
       // borde del hueco: las paredes de nube que quedan al descubierto reciben menos luz (gris perla)
       if (rim) rim.assign(sstep(0.04, 0.3, holeV).mul(float(1.0).sub(sstep(0.55, 0.95, holeV))).mul(float(k).equal(1.0).select(1.0, 0.0)));
       const d = clamp(n.mul(profile).sub(cover.oneMinus()).div(max(cover, 0.001)), 0.0, 1.0).toVar();
-      d.mulAssign(float(k).equal(1.0).select(u.seaOn, 1.0));
       // masa orográfica (solo en el mar de nubes): el aire que sube por la montaña condensa pegado a la roca, a sotavento
       const agl = pos.y.sub(ground);
       const lee = dot(normalize(pos.xz.add(vec2(0.001, 0.0))), vec2(0.932, 0.362));
@@ -368,11 +366,10 @@ export class Clouds {
     this.layerB[LAYER.HIGH].x = coverHigh(q);
     this.layerB[LAYER.FOG].x = coverFog(q);
     this.layerA[LAYER.FOG].w = densityFog(q);
+    this.layerA[LAYER.SEA].y = params.overcast ? SEA_TOP + (SEA_TOP_CLEAR - SEA_TOP) * clearSky(q) : SEA_TOP_CLEAR;
     // viento del oeste, lento; el techo de nubes se mueve algo más deprisa
     this.u.wind.value.set(time * 9.0, time * 0.6, time * 3.5);
     this.u.orographic.value = orographic(q);
-    this.u.seaOn.value = this.overlay ? 0 : 1;
-    if (this.overlay) this.layerB[LAYER.HIGH].x = 0;
   }
 
   render(renderer: THREE.WebGPURenderer, camera: THREE.PerspectiveCamera, depthTexture: THREE.DepthTexture) {

@@ -68,6 +68,7 @@ ap.add_argument('--low-cover', type=float, default=1.0, help='cobertura de la ca
 ap.add_argument('--banks', default='', help='bancos seguros donde se cambia de tramo: "mar:inicio", "valle:fin" o "mar:x;y;z" (web)')
 ap.add_argument('--valley-cover', type=float, default=1.0, help='cobertura de la niebla del valle')
 ap.add_argument('--overcast', type=float, default=5.0, help='luminancia del cielo cubierto bajo las nubes (con --below)')
+ap.add_argument('--transparent', action='store_true', help='cielo transparente (RGBA): la web pone cielo y nubes en tiempo real')
 ap.add_argument('--mask', action='store_true', help='máscara de nube: blanco la montaña, negro nube y cielo')
 args = ap.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else [])
 
@@ -1118,6 +1119,10 @@ scene.render.image_settings.file_format = 'PNG'
 scene.render.image_settings.color_mode = 'RGB'
 scene.render.image_settings.color_depth = '8'
 scene.render.image_settings.compression = 30
+if args.transparent:
+    # el cielo sigue iluminando la escena, pero en la imagen queda transparente: la web pone el suyo con sus nubes
+    scene.render.film_transparent = True
+    scene.render.image_settings.color_mode = 'RGBA'
 scene.view_settings.view_transform = 'AgX'
 try:
     scene.view_settings.look = 'AgX - Medium High Contrast'

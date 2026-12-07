@@ -5,7 +5,7 @@
  * huecos oscuros pasan a gris perla; el cielo gana nubes procedurales. La nube del mar es estática; la roca no se toca.
  */
 import * as THREE from 'three/webgpu';
-import { Fn, float, mix, mx_noise_float, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, float, floor, max, mix, mx_noise_float, smoothstep, texture, textureSize, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 
 /** Aclarado de la nube (0 = como sale de Blender, 1 = blanco): solo nube y cielo, la roca no cambia. */
 export const WHITEN = 0.45;
@@ -19,6 +19,8 @@ export class SequenceView {
   private mask = new THREE.Texture();
   private quad: THREE.QuadMesh;
   private lastImage: ImageBitmap | null = null;
+  private imageW = 0;
+  private imageH = 0;
   private lastMask: ImageBitmap | null = null;
   readonly u = {
     time: uniform(0),
@@ -35,6 +37,8 @@ export class SequenceView {
     relief: uniform(RELIEF),
     /** cuánto se aclaran los huecos oscuros del mar de nubes (0 = como el render) */
     holes: uniform(1),
+    /** oscurecido del fotograma (1 = como el render): el formulario baja la exposición como en tiempo real */
+    dim: uniform(1),
   };
   private probe = document.createElement('canvas');
   /** color del cielo del render en cada fila de la imagen: separa a resolución completa el cielo de la roca */
@@ -65,6 +69,9 @@ export class SequenceView {
     const u = this.u;
     const mat = new THREE.MeshBasicNodeMaterial();
     mat.depthTest = mat.depthWrite = false;
+    // el alfa del fotograma tiene que llegar a seqTarget (un material opaco lo fuerza a 1); sin mezcla
+    mat.transparent = true;
+    mat.blending = THREE.NoBlending;
     mat.colorNode = Fn(() => {
       // pantalla → imagen (la imagen llega sin voltear: la fila 0 es la de arriba)
       const st = uv().sub(0.5).mul(u.scale).add(0.5).add(u.offset);
@@ -95,7 +102,19 @@ export class SequenceView {
       near.assign(near.div(17).mul(2.0).min(1.0));
       const cloud = smoothstep(0.35, 0.0, rock.add(m.g)).mul(u.hasMask);
       // la nube queda estática: se dibuja el fotograma tal cual (el movimiento lo da el propio render al hacer scroll)
-      const col = texture(this.image, st).level(0).rgb.toVar();
+      // Filtrado bilineal ponderado por alfa (4 texels): en los fotogramas de cielo transparente el color bajo los
+      // píxeles transparentes es cualquiera (el webp lo rellena a bloques) y no debe teñir la silueta. Con alfa 1 es
+      // el bilineal de siempre.
+      const size = vec2(textureSize(texture(this.image), 0));
+      const tp = st.mul(size).sub(0.5), tb = floor(tp), tf = tp.sub(tb);
+      const acc = vec4(0.0).toVar();
+      for (const [ox, oy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+        const t = texture(this.image, tb.add(vec2(ox + 0.5, oy + 0.5)).div(size)).level(0);
+        const w = (ox ? tf.x : tf.x.oneMinus()).mul(oy ? tf.y : tf.y.oneMinus()).mul(t.a);
+        acc.addAssign(vec4(t.rgb.mul(w), w));
+      }
+      const alpha = acc.a;
+      const col = acc.rgb.div(max(alpha, 1e-5)).toVar();
       // relieve: imagen − media local (nivel 4 del mipmap, unos 16 px)
       const m4 = texture(this.image, st).level(4).rgb;
       const fine = col.sub(m4);
@@ -141,7 +160,8 @@ export class SequenceView {
       const skyBase = mix(vec3(0.6, 0.598, 0.59), vec3(0.76, 0.76, 0.765), haze);
       const skyCol = mix(skyBase.mul(tone), vec3(0.8, 0.802, 0.806), haze.mul(0.6));
       col.assign(mix(col, skyCol, skyM));
-      return vec4(mix(col, vec3(u.fogColor), u.fog), 1.0);
+      // color sin premultiplicar y su cobertura: con cielo transparente, el cielo lo pone la escena en tiempo real
+      return vec4(mix(col.mul(u.dim), vec3(u.fogColor), u.fog), alpha);
     })();
     this.quad = new THREE.QuadMesh(mat);
   }
@@ -199,8 +219,15 @@ export class SequenceView {
     this.skyRow.needsUpdate = true;
   }
 
-  render(renderer: THREE.WebGPURenderer, image: ImageBitmap, mask: ImageBitmap | null, fog: number, time: number, maskFade = 1, target: THREE.RenderTarget | null = null) {
-    if (image !== this.lastImage) { this.image.image = image; this.image.needsUpdate = true; this.lastImage = image; }
+  render(renderer: THREE.WebGPURenderer, image: ImageBitmap, mask: ImageBitmap | null, fog: number, time: number, maskFade = 1, target: THREE.RenderTarget | null = null, dim = 1) {
+    this.u.dim.value = dim;
+    if (image !== this.lastImage) {
+      // la textura de la GPU conserva el tamaño con que se creó: con otro tamaño (el formulario es más ancho) se rehace
+      // (se guarda el tamaño aparte: un ImageBitmap ya cerrado mide 0)
+      if (this.imageW && (this.imageW !== image.width || this.imageH !== image.height)) this.image.dispose();
+      this.imageW = image.width; this.imageH = image.height;
+      this.image.image = image; this.image.needsUpdate = true; this.lastImage = image;
+    }
     if (mask && mask !== this.lastMask) {
       this.mask.image = mask; this.mask.needsUpdate = true; this.lastMask = mask;
       this.u.horizon.value = this.findHorizon(mask);
