@@ -249,7 +249,7 @@ async function boot() {
 
   let forcedP: number | null = null, sceneHidden = false;
   // formulario de contacto: avance de la transición (lineal) y si el scroll está retenido
-  let formRaw = 0, formLocked = false, overlayOn = false;
+  let formRaw = 0, formLocked = false, overlayOn = false, wasVeiled = false;
   const ease = (x: number) => { const v = Math.min(1, Math.max(0, x)); return v * v * v * (v * (v * 6 - 15) + 10); };
   // la apertura del formulario: primero el recorrido va al punto del botón (FORM_P), luego la cámara se retira
   const FORM_SECONDS = 3.6, FORM_GLIDE = 0.25;
@@ -266,7 +266,7 @@ async function boot() {
     last = now;
     // Formulario: mientras está abierto el recorrido se detiene y la cámara se retira a una vista panorámica.
     // también durante la animación de la bienvenida (escritura y aparición): no se puede bajar hasta que acaba
-    const lock = ui.form || (ui.intro && ui.entered && !params.nohud);
+    const lock = ui.form || ui.more || (ui.intro && ui.entered && !params.nohud);
     if (lock !== formLocked) { formLocked = lock; if (formLocked) progress.lenis?.stop(); else progress.lenis?.start(); }
     formRaw = Math.min(1, Math.max(0, formRaw + (ui.form ? dt : -dt) / FORM_SECONDS));
     const ft = ease(formRaw);
@@ -345,12 +345,18 @@ async function boot() {
     compositor.u.aspect.value = camera.aspect;
     // Mientras un tramo prerrenderizado tapa la pantalla, la escena en tiempo real no se dibuja (la GPU queda libre).
     // Al volver a dibujarla, la reproyección temporal de las nubes empieza de cero.
-    tramos?.update(p, input.lookX, input.lookY, camT);
+    tramos?.update(p, input.lookX, input.lookY, camT, ui.more);
     const hidden = !!tramos?.covers && forcedP === null;
     const g = hidden ? tramos?.gpu : null;
     // la reproyección temporal de las nubes empieza de cero al cambiar de cámara (la del render no lleva la mirada)
     if (!!g?.overlay !== overlayOn) { overlayOn = !!g?.overlay; clouds.reset(); }
-    if (!hidden) { setLite(false); if (sceneHidden) clouds.reset(); compositor.render(scene, camera, frame); }
+    // la niebla de «Descubre más» tapa toda la pantalla: no se dibuja nada debajo
+    const veiled = ui.moreCover > 0.999 && forcedP === null;
+    // al retirarse, las nubes en tiempo real empiezan de cero
+    if (wasVeiled && !veiled) clouds.reset();
+    wasVeiled = veiled;
+    if (veiled) { /* nada */ }
+    else if (!hidden) { setLite(false); if (sceneHidden) clouds.reset(); compositor.render(scene, camera, frame); }
     else if (g && seqView) {
       const ia = g.frame.bmp.width / g.frame.bmp.height, sa = innerWidth / innerHeight;
       seqView.frame(ia, sa, OVERSCAN, g.dx, g.dy);

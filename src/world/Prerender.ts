@@ -229,17 +229,17 @@ export class Prerender {
   }
 
   /**
-   * Dibuja el frame. `p` es el progreso, `lookX/lookY` la mirada del cursor (±1) y `formT` 0–1 el avance de la
+   * Dibuja el frame. `p` es el progreso, `lookX/lookY` la mirada del cursor (±1) `formSoon` avisa de que el formulario se va a abrir (sus fotogramas se piden ya) y `formT` 0–1 el avance de la
    * animación del formulario (la cámara se retira a la panorámica); sin sus fotogramas, los tramos se retiran y se ve
    * la escena en tiempo real.
    */
-  update(p: number, lookX: number, lookY: number, formT: number) {
+  update(p: number, lookX: number, lookY: number, formT: number, formSoon = false) {
     const q = wrap01(p), i = this.at(q);
     if (i >= 0) this.schedule(i, q);
     const lx = Math.round(lookX * 200) / 200, ly = Math.round(lookY * 200) / 200;
     // la animación del formulario se descarga al llegar a la estación de contacto
     const f = this.form;
-    if ((formT > 0 || (q > 0.8 && q < 0.93)) && !f.started && !f.failed && f.loaded < (f.m?.frames ?? Infinity)) void f.load();
+    if ((formT > 0 || formSoon || (q > 0.8 && q < 0.93)) && !f.started && !f.failed && f.loaded < (f.m?.frames ?? Infinity)) void f.load();
     // en la estación de contacto, el principio del giro ya decodificado: al pulsar el botón no hay que esperarlo
     if (formT === 0 && q > 0.84 && q < 0.93) f.prime();
     const formFrame = formT > 0 && this.useGpu ? f.image(formT) : null;

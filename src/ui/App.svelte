@@ -9,6 +9,7 @@
   import Mist from './Mist.svelte';
   import Phrase from './Phrase.svelte';
   import Form from './Form.svelte';
+  import More from './More.svelte';
 
   function toggleSound() {
     ui.muted = !ui.muted;
@@ -42,6 +43,10 @@
       <p class="altimeter" aria-hidden="true">{ui.altitude}</p>
     {/if}
     <Contact />
+    <!-- «Descubre más»: su niebla tapa lo anterior; el formulario y los botones quedan encima -->
+    {#if ui.more}
+      <More />
+    {/if}
     {#if ui.formT > 0.001}
       <Form />
     {/if}
@@ -70,7 +75,7 @@
   .hud.on { opacity: 1; }
   .hud.light { color: var(--snow); --line: rgba(242, 244, 246, 0.3); --dim: rgba(242, 244, 246, 0.6); --veil: rgba(37, 42, 50, 0.55); }
   .toggle {
-    position: absolute; right: 32px; bottom: 30px; pointer-events: auto;
+    position: absolute; z-index: 1; right: 32px; bottom: 30px; pointer-events: auto;
     display: inline-flex; align-items: center; gap: 8px; padding: 10px 2px; min-height: 44px;
     background: none; border: 0; color: var(--dim); font: inherit; text-transform: uppercase; letter-spacing: 0.14em; cursor: pointer;
     transition: color 0.3s;

@@ -1,23 +1,8 @@
 <script lang="ts">
-  import { SITE } from '../data/site';
   import { CONTACT_PROMPT } from '../world/journey';
   import { ui } from './state.svelte';
 
-  let copied = $state(false);
-  async function copy(e: MouseEvent) {
-    // en pantallas táctiles el toque copia la dirección; con ratón el enlace abre el correo
-    if (!matchMedia('(pointer: coarse)').matches) return;
-    e.preventDefault();
-    try {
-      await navigator.clipboard.writeText(SITE.email);
-      copied = true;
-      setTimeout(() => (copied = false), 2200);
-    } catch {
-      location.href = `mailto:${SITE.email}`;
-    }
-  }
-
-  // Hover de «¿Hablamos?»: el botón se vuelve nube y exhala niebla donde está el ratón. Bocanadas blancas en un lienzo
+  // Hover de los botones: el botón se vuelve nube y exhala niebla donde está el ratón. Bocanadas blancas en un lienzo
   // detrás del botón (desbordan por los lados); cuanto más rápido se mueve el ratón, más niebla y más lejos llega.
   const MARGIN = 190;
   const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -92,11 +77,13 @@
 </script>
 
 <!-- debajo de la frase, que puede ocupar dos líneas: su mitad inferior más un respiro -->
-<div class="contact" style="opacity:{ui.contact};--below:{Math.round(ui.phraseHeight / 2)}px" inert={ui.contact < 0.5}>
-  <a href="mailto:{SITE.email}" onclick={copy} aria-live="polite">{copied ? 'Copiado' : SITE.email}</a>
-  <!-- abre el formulario: la cámara se retira a una vista panorámica y el panel entra -->
+<div class="contact" style="opacity:{ui.contact};--below:{Math.round(ui.phraseHeight / 2)}px" inert={ui.contact < 0.5 || ui.more}>
+  <!-- la niebla del hover es una sola, detrás de los dos botones -->
   <span class="talk-wrap" style="--m:{MARGIN}px">
     <canvas class="fog" bind:this={fog} aria-hidden="true"></canvas>
+    <!-- abre la sección de servicios y estudio: una niebla sube y tapa la pantalla (More.svelte) -->
+    <button class="talk" type="button" onclick={() => (ui.more = true)} onpointerenter={enter} onpointermove={move} onpointerleave={leave}>Descubre más</button>
+    <!-- abre el formulario: la cámara se retira a una vista panorámica y el panel entra -->
     <button class="talk" type="button" onclick={() => (ui.form = true)} onpointerenter={enter} onpointermove={move} onpointerleave={leave}>{CONTACT_PROMPT}</button>
   </span>
 </div>
@@ -106,11 +93,7 @@
     position: absolute; left: 50%; top: calc(50% + var(--below, 0px) + 22px); transform: translateX(-50%); display: flex; gap: 22px; align-items: baseline; justify-content: center; flex-wrap: wrap; width: max-content; max-width: 90vw;
     font-family: var(--font-mono); font-weight: 300; font-size: 12px; letter-spacing: 0.06em; pointer-events: none;
   }
-  /* el correo, como siempre; por encima de la niebla del botón */
-  a { position: relative; z-index: 1; pointer-events: auto; color: inherit; text-decoration: none; border-bottom: 1px solid var(--line); padding: 12px 0 3px; transition: border-color 0.3s; }
-  a:hover, a:focus-visible { border-color: currentColor; }
-  a:focus-visible { outline: 1px solid currentColor; outline-offset: 5px; }
-  .talk-wrap { position: relative; display: inline-flex; isolation: isolate; }
+  .talk-wrap { position: relative; display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 12px 18px; isolation: isolate; }
   /* la niebla del hover: detrás del botón y desbordando a su alrededor */
   .fog { position: absolute; z-index: -1; left: calc(-1 * var(--m)); top: calc(-1 * var(--m)); width: calc(100% + 2 * var(--m)); height: calc(100% + 2 * var(--m)); pointer-events: none; }
   .talk {

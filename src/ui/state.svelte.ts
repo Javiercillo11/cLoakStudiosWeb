@@ -30,6 +30,10 @@ export const ui = $state({
   /** formulario de contacto: abierto (lo pide la interfaz) y avance de la transición 0–1 (lo escribe el motor) */
   form: false,
   formT: 0,
+  /** sección «Descubre más» abierta (lo pide la interfaz; More.svelte) */
+  more: false,
+  /** cuánto tapa la pantalla la niebla de esa sección, 0–1 (lo escribe More.svelte; con 1 la escena no se dibuja) */
+  moreCover: 0,
   /** «Bienvenido» y la flecha: opacidad (solo al llegar, antes del primer scroll) */
   welcome: 0,
   /** la animación de la bienvenida está en curso: el scroll queda retenido hasta que acaba (Welcome.svelte) */
