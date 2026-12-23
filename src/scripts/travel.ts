@@ -69,6 +69,8 @@ async function lettering(section: HTMLElement, top: number) {
   holder.append(copy);
   if (section.id === 'contacto') {
     holder.append(document.querySelector('.footer')!.cloneNode(true));
+    // Un lienzo copiado sale vacío: en la foto, la roca del pie es la de respaldo en CSS.
+    holder.querySelector('.footer [data-wall]')!.classList.remove('has-stone');
     holder.querySelector<HTMLImageElement>('.footer img')!.src = logo;
   }
 

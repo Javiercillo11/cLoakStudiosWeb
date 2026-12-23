@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import { expectNoOverflow, trackErrors } from './helpers';
 
-const NAMES = ['Páginas web', 'Tu negocio en una app', 'Carta digital con QR', 'Placa NFC para reseñas', 'Tu portfolio personal en tarjetas de negocio'];
+const NAMES = ['Páginas web', 'Tu negocio en una app', 'Carta digital con QR', 'Tu portfolio personal en tarjetas de negocio', 'Placa NFC para reseñas'];
 /** Lleva el scroll a la parada de un servicio, como haría la rueda. */
 const pick = async (page: Page, name: string) => {
   await page.evaluate((i) => document.querySelectorAll('.svc__stop')[i].scrollIntoView({ behavior: 'instant' }), NAMES.indexOf(name));
@@ -223,7 +223,7 @@ test.describe('servicios', () => {
     const device = page.locator('[data-device]');
     await expect(device).toHaveClass(/is-live/, { timeout: 20_000 });
     await expect(device).toHaveAttribute('data-stand', '');
-    for (const [name, stand] of [[NAMES[2], 'soporte-carta'], [NAMES[3], 'soporte-resenas']]) {
+    for (const [name, stand] of [[NAMES[2], 'soporte-carta'], [NAMES[4], 'soporte-resenas']]) {
       const art = page.waitForResponse((r) => r.url().endsWith(`${stand}.webp`) && r.ok());
       await pick(page, name);
       await expect(device).toHaveAttribute('data-stand', stand);
@@ -237,7 +237,7 @@ test.describe('servicios', () => {
     const device = page.locator('[data-device]');
     await expect(device).toHaveClass(/is-live/, { timeout: 20_000 });
     const faces = ['anverso', 'reverso'].map((f) => page.waitForResponse((r) => r.url().endsWith(`tarjeta-${f}.webp`) && r.ok()));
-    await pick(page, NAMES[4]);
+    await pick(page, NAMES[3]);
     await Promise.all(faces);
     await expect(device).toHaveAttribute('data-screen', 'portfolio-pc');
     await expect(device).toHaveAttribute('data-stand', 'tarjeta');
@@ -345,4 +345,60 @@ test.describe('servicios', () => {
     await page.reload();
     await expect(btn).toHaveAttribute('aria-pressed', 'false');
   });
+
+  test('en móvil el interruptor no se mueve al cambiar entre PC y móvil ni de servicio', async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('./#servicios');
+    await settled(page);
+    const toggle = page.locator('[data-toggle]');
+    const more = page.locator('#servicios').getByRole('button', { name: 'Scroll para ver más' });
+    const y = async () => (await toggle.boundingBox())!.y;
+    const first = await y();
+    expect(first + (await toggle.boundingBox())!.height).toBeLessThanOrEqual((await more.boundingBox())!.y + 1);
+    await toggle.click();
+    await page.waitForTimeout(900);
+    expect(await y()).toBeCloseTo(first, 0);
+    await pick(page, NAMES[3]);
+    await page.waitForTimeout(900);
+    expect(await y()).toBeCloseTo(first, 0);
+  });
+
+  for (const [width, height] of [[360, 740], [390, 664], [390, 844], [768, 1024]]) {
+    test(`en vertical (${width}×${height}) las ventajas caben sobre la roca y el pico está afilado`, async ({ page }) => {
+      test.setTimeout(90_000);
+      await page.setViewportSize({ width, height });
+      await page.goto('./#servicios');
+      await settled(page);
+      for (const name of NAMES) {
+        await pick(page, name);
+        await expect(page.locator('.slide.is-active h3')).toHaveText(name);
+        await expect(page.locator('.slide.is-active li').first()).toBeVisible();
+        const m = await page.evaluate(() => {
+          const n = [...getComputedStyle(document.querySelector('.svc__light')!).clipPath.matchAll(/(-?[\d.]+)(px|%)/g)].map((v) => Number(v[1]));
+          const top = document.querySelector('.svc__light')!.getBoundingClientRect().top;
+          const p = [0, 1, 2, 3].map((i) => [(n[i * 2] / 100) * innerWidth, n[i * 2 + 1] + top]);
+          const cut = (x: number) => Math.min(...[0, 1, 2].map((i) => {
+            const t = (x - p[i][0]) / (p[i + 1][0] - p[i][0]);
+            return t >= 0 && t <= 1 ? p[i][1] + t * (p[i + 1][1] - p[i][1]) : Infinity;
+          }));
+          let gap = Infinity;
+          for (const el of document.querySelectorAll('.slide.is-active :is(h3, p, li)')) {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            for (const r of range.getClientRects()) gap = Math.min(gap, cut(r.left) - r.bottom, cut(r.right) - r.bottom);
+          }
+          // Ángulo de cada diente
+          const angle = (i: number) => {
+            const [a, b] = [p[i - 1], p[i + 1]].map((q) => Math.atan2(q[1] - p[i][1], q[0] - p[i][0]));
+            const d = (Math.abs(a - b) * 180) / Math.PI;
+            return Math.min(d, 360 - d);
+          };
+          return { gap, angles: [angle(1), angle(2)] };
+        });
+        expect(m.gap, name).toBeGreaterThan(8);
+        for (const a of m.angles) expect(a).toBeGreaterThan(20);
+      }
+    });
+  }
 });

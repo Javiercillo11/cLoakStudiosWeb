@@ -80,7 +80,7 @@ test.describe('página completa', () => {
     await arrives('servicios');
     // Dentro de Servicios, cada paso es un servicio; tras el último llegan El proceso y Contacto.
     const title = page.locator('.slide.is-active h3');
-    for (const name of ['Tu negocio en una app', 'Carta digital con QR', 'Placa NFC para reseñas', 'Tu portfolio personal en tarjetas de negocio']) {
+    for (const name of ['Tu negocio en una app', 'Carta digital con QR', 'Tu portfolio personal en tarjetas de negocio', 'Placa NFC para reseñas']) {
       await page.keyboard.press('PageDown');
       await expect(title).toHaveText(name);
       await expect(page.locator('html')).not.toHaveClass(/is-(snapping|bridging)/, { timeout: 30_000 });
@@ -93,7 +93,7 @@ test.describe('página completa', () => {
     await arrives('proceso');
     await page.mouse.wheel(0, -120);
     await expect(title).toBeInViewport({ timeout: 20_000 });
-    await expect(title).toHaveText('Tu portfolio personal en tarjetas de negocio');
+    await expect(title).toHaveText('Placa NFC para reseñas');
     // Cada sección ocupa al menos una pantalla.
     const heights = await page.evaluate(() => [...document.querySelectorAll('main > section')].map((s) => s.getBoundingClientRect().height));
     for (const h of heights) expect(h).toBeGreaterThanOrEqual(900);
@@ -180,3 +180,30 @@ test.describe('página completa', () => {
     await ctx.close();
   });
 });
+
+for (const [width, height] of [[568, 320], [667, 375], [844, 390]]) {
+  test(`móvil tumbado a ${width}×${height}: servicio, botón y pasos caben bajo la cabecera`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width, height });
+    await page.goto('./#servicios');
+    await expect(page.locator('html')).not.toHaveClass(/is-(snapping|bridging)/, { timeout: 20_000 });
+    const fits = async (selector: string) => {
+      const header = (await page.locator('[data-header]').boundingBox())!;
+      for (const el of await page.locator(selector).all()) {
+        const box = (await el.boundingBox())!;
+        expect(box.y).toBeGreaterThanOrEqual(header.height - 1);
+        expect(box.y + box.height).toBeLessThanOrEqual(height);
+        expect(box.x + box.width).toBeLessThanOrEqual(width);
+      }
+    };
+    const stops = page.locator('.svc__stop');
+    for (let i = 0; i < (await stops.count()); i++) {
+      await stops.nth(i).evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
+      await expect(page.locator('.slide').nth(i)).toHaveClass(/is-active/);
+      await expect(page.locator('.slide.is-active .slide__title')).toHaveCSS('transform', 'none');
+      await fits('.slide.is-active :is(.slide__title, .slide__text, .slide__cta)');
+    }
+    await page.locator('#proceso').evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
+    await fits('.step');
+  });
+}

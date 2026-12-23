@@ -37,10 +37,10 @@ const steps = [
   :global(html.has-room) .wall { visibility: hidden; }
 
   .proc__inner { flex: 1; display: grid; grid-template-rows: auto minmax(0, 1fr); }
-  .proc__intro { position: relative; padding: calc(var(--header-h) + 1rem) var(--gutter) 4.5rem; }
-  .wall { --cut: 0% 83%, 58% 95%, 40% 87%, 100% 99%; position: absolute; inset: 0; }
-  .wall__face { clip-path: polygon(0% 0%, 0% 83%, 58% 95%, 40% 87%, 100% 99%, 100% 0%); }
-  .wall__edge { clip-path: polygon(0% 0%, 0% 86%, 58% 98%, 40% 90%, 100% 102%, 100% 0%); }
+  .proc__intro { position: relative; padding: calc(var(--header-h) + 1rem) var(--gutter) 7.5rem; }
+  .wall { --cut: 0% 67%, 76% 97%, 63% 77%, 100% 92%; position: absolute; inset: 0; }
+  .wall__face { clip-path: polygon(0% 0%, 0% 67%, 76% 97%, 63% 77%, 100% 92%, 100% 0%); }
+  .wall__edge { clip-path: polygon(0% 0%, 0% 69%, 75% 100%, 62% 79%, 100% 94%, 100% 0%); }
   .proc__copy { position: relative; }
   .proc h2 {
     font: var(--title-weight) clamp(3.5rem, 19.5vw, 9rem) / 0.86 var(--font-display); font-stretch: var(--title-stretch);
@@ -70,7 +70,7 @@ const steps = [
   }
   @media (max-height: 43rem) and (max-width: 55.99rem) { .proc__more { display: none; } .proc__list { padding-bottom: 1rem; } }
 
-  @media (min-width: 56rem) and (min-aspect-ratio: 5/4) {
+  @media (min-width: 56rem) and (min-aspect-ratio: 5/4), (min-width: 35rem) and (min-aspect-ratio: 3/2) and (max-height: 30rem) {
     .proc__inner { display: block; }
     .proc__intro { position: static; padding: 0; }
     /* Baja abriéndose, al revés que Contacto, y acaba donde empieza el suyo: al pasar se ve una sola roca */
@@ -87,6 +87,13 @@ const steps = [
     .step { padding-left: calc(var(--i) * var(--i) * 0.55vw + var(--i) * 2.7vw); }
     .step h3 { font-size: min(5vw, 10svh); }
     .step p { font-size: var(--fs-lead); }
+  }
+  /* Móvil tumbado */
+  @media (min-width: 35rem) and (min-aspect-ratio: 3/2) and (max-height: 30rem) {
+    .proc__copy { bottom: 1.5rem; }
+    .proc__list { gap: 0; }
+    .step h3 { font-size: min(5vw, 8.5svh); }
+    .step p { margin-top: 0.125rem; font-size: 0.8125rem; line-height: 1.2; }
   }
 </style>
 

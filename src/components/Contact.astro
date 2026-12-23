@@ -11,8 +11,8 @@ const services = [
   { value: 'web', label: 'Página web para mi negocio' },
   { value: 'gestion', label: 'App para gestionar mi negocio' },
   { value: 'carta', label: 'Carta digital con QR' },
-  { value: 'resenas', label: 'Placa NFC para conseguir reseñas' },
   { value: 'portfolio', label: 'Portfolio personal en tarjetas de negocio' },
+  { value: 'resenas', label: 'Placa NFC para conseguir reseñas' },
   { value: 'otro', label: 'Otra cosa' },
 ];
 ---
@@ -98,12 +98,15 @@ const services = [
 </section>
 
 <footer class="footer">
-  <!-- En ancho se apoya en el muro de Contacto, que baja hasta aquí; en vertical, el negro entra con el mismo corte -->
-  <div class="footer__edge" aria-hidden="true"></div>
-  <div class="footer__face" aria-hidden="true"></div>
+  <!-- En ancho se apoya en el muro de Contacto, que baja hasta aquí; en vertical, la roca sube desde abajo con el mismo pico (scripts/wall.ts) -->
+  <div class="footer__wall" data-wall data-floor aria-hidden="true">
+    <canvas></canvas>
+    <i class="footer__edge"></i>
+    <i class="footer__face"></i>
+  </div>
   <div class="footer__brand">
     <img src={`${base}assets/img/logo.webp`} alt="cLoak Studios" width="333" height="120" loading="lazy" decoding="async" />
-    <p>Más clientes para tu negocio.</p>
+    <p>Tu negocio. Su próxima versión.</p>
   </div>
   <div class="footer__side">
     <p class="footer__legal">
@@ -115,17 +118,17 @@ const services = [
 <style>
   /* La misma rotura de Servicios: el titular, en el muro; el formulario, en la sala. `--cut`: el rayo, de arriba abajo */
   .contact { --foot: 9rem; overflow: clip; background: var(--room); }
-  .contact__grid { position: relative; width: 100%; display: grid; gap: 6.5rem; }
+  .contact__grid { position: relative; width: 100%; display: grid; gap: 7.5rem; }
   .contact__intro { position: relative; }
   .contact__copy { position: relative; }
   .contact__actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 2rem; }
 
   .wall {
-    --cut: 0% 97%, 62% 87%, 42% 93.5%, 100% 84%;
-    position: absolute; inset: calc((var(--header-h) + var(--section-y)) * -1) calc(var(--gutter) * -1) -5rem;
+    --cut: 0% 93%, 37% 86%, 24% 98.5%, 100% 77%;
+    position: absolute; inset: calc((var(--header-h) + var(--section-y)) * -1) calc(var(--gutter) * -1) -6rem;
   }
-  .wall__face { clip-path: polygon(0% 0%, 0% 97%, 62% 87%, 42% 93.5%, 100% 84%, 100% 0%); }
-  .wall__edge { clip-path: polygon(0% 0%, 0% 100%, 60% 90%, 40% 96.5%, 100% 87%, 100% 0%); }
+  .wall__face { clip-path: polygon(0% 0%, 0% 93%, 37% 86%, 24% 98.5%, 100% 77%, 100% 0%); }
+  .wall__edge { clip-path: polygon(0% 0%, 0% 94.5%, 36% 87.5%, 23% 100%, 100% 78.5%, 100% 0%); }
 
   .form, .done { color: var(--space); color-scheme: light; --focus: var(--space); --danger: #b3261e; --quiet: #5c5956; }
   .contact__room .btn { --btn-line: #8b8884; --btn-fg: var(--space); --cut-bg: var(--space); --cut-fg: var(--text); --cut-line: var(--space); }
@@ -215,13 +218,18 @@ const services = [
     padding: 6.25rem var(--gutter) 1.5rem;
     background: var(--room); color: var(--text-2); font-size: var(--fs-small);
   }
-  .footer__face, .footer__edge { position: absolute; inset: 0; z-index: -1; }
-  .footer__face { background: var(--space); clip-path: polygon(0% 4.5rem, 60% 2.5rem, 43% 4rem, 100% 1.75rem, 100% 100%, 0% 100%); }
-  .footer__edge { background: linear-gradient(100deg, #97938c, #6d6a65 45%, #3c3a37); clip-path: polygon(0% 3.75rem, 63% 1.75rem, 46% 3.25rem, 100% 1rem, 100% 100%, 0% 100%); }
+  .footer::before { content: ''; position: absolute; inset: 15.9rem 0 0; z-index: -1; background: var(--space); }
+  .footer__wall { --cut: 0% 31.25%, 76% 5.6%, 66% 20.6%, 100% 12.5%; position: absolute; inset: 0 0 auto; height: 16rem; z-index: -1; }
+  .footer__wall > * { position: absolute; inset: 0; }
+  .footer__wall canvas { display: none; width: 100%; height: 100%; max-width: none; }
+  .footer__wall:global(.has-stone) canvas { display: block; }
+  .footer__wall:global(.has-stone) i { display: none; }
+  .footer__face { background: var(--space); clip-path: polygon(0% 31.25%, 76% 5.6%, 66% 20.6%, 100% 12.5%, 100% 100%, 0% 100%); }
+  .footer__edge { background: linear-gradient(100deg, #5c5956, #44413e 45%, #2b2927); clip-path: polygon(0% 28%, 77% 1.6%, 67.5% 16.5%, 100% 8.8%, 100% 100%, 0% 100%); }
   .footer__brand img { width: auto; height: 2.5rem; }
   .footer__brand p { margin-top: 0.5rem; }
 
-  @media (min-width: 56rem) and (min-aspect-ratio: 5/4) {
+  @media (min-width: 56rem) and (min-aspect-ratio: 5/4), (min-width: 35rem) and (min-aspect-ratio: 3/2) and (max-height: 30rem) {
     /* Baja menos que en Servicios: abajo enlaza con el rayo del pie */
     .contact__grid { grid-template-columns: 42% minmax(0, 1fr); align-items: center; gap: 0; position: static; }
     .contact__intro { position: static; }
@@ -231,10 +239,18 @@ const services = [
     .contact::before { content: ''; position: absolute; inset: 100% 0 calc(var(--foot) * -1); background: var(--room); }
     .wall { --cut: 69% 0%, 52% 48.5%, 48.5% 34%, 39% 100%; inset: 0 0 calc(var(--foot) * -1); }
     .footer { height: 9rem; align-items: center; padding-block: 0; background: none; }
-    .footer :is(.footer__face, .footer__edge) { display: none; }
+    .footer__wall, .footer::before { display: none; }
     .footer__legal { color: #5c5956; }
     .wall__face { clip-path: polygon(0% 0%, 69% 0%, 52% 48.5%, 48.5% 34%, 39% 100%, 0% 100%); }
     .wall__edge { clip-path: polygon(0% 0%, 70% 0%, 54% 50.5%, 50.5% 36.5%, 41% 100%, 0% 100%); }
+  }
+  /* Móvil tumbado */
+  @media (min-width: 35rem) and (min-aspect-ratio: 3/2) and (max-height: 30rem) {
+    .contact h2 { font-size: min(6.4vw, 3.25rem); }
+    .contact__room { padding-left: 47%; }
+    .contact__room .btn { padding-inline: 1rem; }
+    .contact__room :is(input, select, textarea) { font-size: 1rem; }
+    .footer__legal { max-width: 42vw; font-size: 0.75rem; text-align: right; }
   }
 </style>
 

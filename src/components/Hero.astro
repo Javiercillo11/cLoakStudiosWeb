@@ -50,11 +50,11 @@ const tall = '(max-aspect-ratio: 2/3)';
     flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start;
   }
   .hero__heading {
-    max-width: var(--to-door);
-    font: var(--title-weight) clamp(3rem, min(10svh, 9vw), 9rem) / 0.97 var(--font-display); font-stretch: var(--title-stretch); text-transform: uppercase;
+    /* «Su próxima versión.» mide 8,3 veces el cuerpo de la letra: cabe en una línea sin llegar a la puerta */
+    font: var(--title-weight) clamp(1.75rem, min(10svh, var(--to-door) / 8.3), 9rem) / 0.97 var(--font-display); font-stretch: var(--title-stretch); text-transform: uppercase;
     letter-spacing: -0.005em;
   }
-  .hero__heading span { display: block; }
+  .hero__heading span { display: block; white-space: nowrap; }
   .hero__sub {
     margin-top: 1.5em;
     max-width: var(--to-door);
@@ -88,14 +88,14 @@ const tall = '(max-aspect-ratio: 2/3)';
   /* Pantallas menos anchas: la puerta se aparta a la derecha para dejar sitio al texto */
   @media (max-aspect-ratio: 3/2) and (min-aspect-ratio: 2/3) {
     .hero__fill { object-position: 30% 50%; }
-    .hero__heading { font-size: clamp(2.75rem, min(10svh, 5.6vw), 9rem); }
+    .hero__copy { --to-door: calc(30vw + 23.5svh - var(--gutter) - 1.5rem); }
     .hero__sub { max-width: 21em; }
   }
   /* Móvil en vertical: texto arriba y la puerta debajo */
   @media (max-aspect-ratio: 2/3) {
     .hero { padding-top: calc(var(--header-h) + 1.5svh); }
     .hero__fill { object-position: 50% 25%; }
-    .hero__heading { max-width: none; font-size: clamp(3rem, 15vw, 6rem); }
+    .hero__copy { --to-door: calc(100vw - 2 * var(--gutter)); }
     .hero__sub { margin-top: 0.875rem; max-width: 22em; }
     .hero__actions { margin-top: 1.125rem; column-gap: 1.5rem; }
   }
@@ -104,10 +104,31 @@ const tall = '(max-aspect-ratio: 2/3)';
     .hero__fill { object-position: 50% 8%; }
     .hero__scroll { display: none; }
   }
+  /* Los botones, abajo, sobre el suelo. La puerta crece y mengua en el vídeo; en su momento más grande acaba a 167,1vw del
+     borde superior de la imagen, que mide 217,8vw: se coloca para que siempre quede aire hasta los botones (--below) */
+  @media (max-aspect-ratio: 2/3) and (min-height: 34.01rem) {
+    .hero { --below: 5.9rem; }
+    .hero__fill { object-position: 50% clamp(100svh - 217.8vw, 100svh - var(--below) - 167.1vw, 0px); }
+    .hero__actions { align-self: stretch; justify-content: center; flex-wrap: nowrap; column-gap: min(1.5rem, 4vw); margin-top: auto; }
+    .hero__actions .btn { padding-inline: min(1.5rem, 6vw); }
+    .hero__ghost { white-space: nowrap; }
+    .hero__scroll { display: none; }
+  }
+  @media (max-aspect-ratio: 56/100) and (min-height: 44rem), (max-aspect-ratio: 2/3) and (min-height: 56rem) {
+    .hero { --below: 10.75rem; }
+    .hero__scroll { display: grid; margin-top: 0.5rem; }
+  }
   /* Sin alto suficiente chocaría con el texto */
   @media (max-height: 36rem) {
     .hero__scroll { display: none; }
     .hero__actions { column-gap: 1.25rem; }
+  }
+  /* Móvil tumbado: los dos botones caben antes de la puerta */
+  @media (min-width: 35rem) and (min-aspect-ratio: 3/2) and (max-height: 30rem) {
+    .hero__sub { margin-top: 1rem; font-size: 1rem; }
+    .hero__actions { flex-wrap: nowrap; column-gap: 0.75rem; margin-top: 1rem; }
+    .hero__actions .btn { padding-inline: 1rem; font-size: 0.9375rem; white-space: nowrap; }
+    .hero__ghost { font-size: 0.9375rem; white-space: nowrap; }
   }
 </style>
 

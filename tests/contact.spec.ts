@@ -131,6 +131,16 @@ test.describe('contacto', () => {
     expect(m.from).toBe(m.to);
   });
 
+  test('en vertical el pie también es de roca; en ancho sigue el muro de Contacto', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('./#contacto');
+    const rock = page.locator('.footer [data-wall]');
+    await expect(rock).toHaveClass(/has-stone/);
+    await expect(rock.locator('canvas')).toBeVisible();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(rock).toBeHidden();
+  });
+
   for (const [w, h] of [[1440, 900], [900, 640], [390, 800]]) {
     test(`el titular queda sobre el muro y el formulario, en la sala blanca, a ${w}px`, async ({ page }) => {
       await page.setViewportSize({ width: w, height: h });

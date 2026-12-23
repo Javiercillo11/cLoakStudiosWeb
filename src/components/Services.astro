@@ -33,15 +33,6 @@ const services = [
     stand: 'soporte-carta',
   },
   {
-    id: 'resenas',
-    title: 'Placa NFC para reseñas',
-    text: 'Acercan el móvil a la placa y, por NFC, te dejan su opinión.',
-    points: ['Placas incluidas, ya configuradas y con tu QR', 'Lleva directo a tu página de reseñas', 'Sin descargas: acercar el móvil y listo'],
-    screens: { ph: 'resena-ph' },
-    clips: true,
-    stand: 'soporte-resenas',
-  },
-  {
     id: 'portfolio',
     title: 'Tu portfolio personal en tarjetas de negocio',
     long: true,
@@ -51,6 +42,15 @@ const services = [
     clips: true,
     // Tarjeta con anverso y reverso, junto al dispositivo (three/card.ts). Diseño: tools/stands/card.html.
     stand: 'tarjeta',
+  },
+  {
+    id: 'resenas',
+    title: 'Placa NFC para reseñas',
+    text: 'Acercan el móvil a la placa y, por NFC, te dejan su opinión.',
+    points: ['Placas incluidas, ya configuradas y con tu QR', 'Lleva directo a tu página de reseñas', 'Sin descargas: acercar el móvil y listo'],
+    screens: { ph: 'resena-ph' },
+    clips: true,
+    stand: 'soporte-resenas',
   },
 ] as const;
 ---
@@ -164,7 +164,7 @@ const services = [
   .slide { display: contents; }
   .slide__head { grid-area: head; min-height: 7rem; }
   .slide__title {
-    font: var(--title-weight) clamp(2rem, 10.6vw, 5rem) / 0.95 var(--font-display); font-stretch: var(--title-stretch);
+    font: var(--title-weight) clamp(2rem, 10.6vw, 4.4rem) / 0.95 var(--font-display); font-stretch: var(--title-stretch);
     letter-spacing: -0.005em; text-transform: uppercase; text-wrap: balance;
   }
   /* Un título largo ocupa lo mismo que los demás: más renglones, más pequeños */
@@ -300,7 +300,7 @@ const services = [
 
   /* Pantallas anchas: texto arriba a un lado; dispositivo abajo al otro, con su interruptor justo encima.
      En los servicios pares todo se invierte y el texto va en negro, sobre el lado blanco. */
-  @media (min-width: 56rem) and (min-aspect-ratio: 5/4) {
+  @media (min-width: 56rem) and (min-aspect-ratio: 5/4), (min-width: 35rem) and (min-aspect-ratio: 3/2) and (max-height: 30rem) {
     .svc__pin { padding-top: calc(var(--header-h) + 3svh); }
     :global(html.js) .carousel { position: relative; }
     .slide__head { justify-self: start; min-height: 0; width: calc(45vw - var(--gutter)); }
@@ -334,8 +334,8 @@ const services = [
       transition: transform 600ms var(--ease);
     }
     /* Con la tarjeta al lado el conjunto es más ancho y el dispositivo queda más cerca del muro */
-    .device[data-stand='tarjeta'] ~ .carousel__controls { padding-left: 10vw; }
-    .device[data-stand='tarjeta'][data-kind='ph'] ~ .carousel__controls { padding-left: 15vw; }
+    :global(html:not(.svc-flip)) .device[data-stand='tarjeta'] ~ .carousel__controls { padding-left: 10vw; }
+    :global(html:not(.svc-flip)) .device[data-stand='tarjeta'][data-kind='ph'] ~ .carousel__controls { padding-left: 15vw; }
     .toggle { pointer-events: auto; }
     :global(html.js.svc-flip) .carousel__stage { right: auto; left: 0; --focus: var(--text); }
     :global(html.svc-flip) .carousel__controls { padding-left: 0; --ink: var(--text); --dim: var(--text-3); --knob: var(--space); }
@@ -348,17 +348,39 @@ const services = [
     .more { min-height: 2rem; bottom: 0.375rem; }
   }
 
-  @media (max-width: 55.99rem), (max-aspect-ratio: 5/4) {
+  /* Móvil tumbado: título, frase y botón a un lado; las ventajas no caben */
+  @media (min-width: 35rem) and (min-aspect-ratio: 3/2) and (max-height: 30rem) {
+    .svc__pin { top: 0; min-height: 0; padding-top: calc(var(--header-h) + 0.25rem); padding-bottom: 0.75rem; }
+    .slide__title { font-size: clamp(1.75rem, min(5.6vw, 13svh), 3.5rem); }
+    .slide--long .slide__title { font-size: clamp(1.375rem, min(3.9vw, 9svh), 2.5rem); }
+    .slide__text { margin-top: 0.625rem; max-width: 17rem; font-size: 1rem; }
+    :global(html.js) .slide__points { display: none; }
+    .slide__cta { margin-top: 1rem; }
+    /* El interruptor es grande para este hueco: se aparta del canto del muro */
+    :global(html:not(.svc-flip)) .carousel__controls { padding-left: 11vw; }
+    :global(html.svc-flip) .carousel__controls { padding-right: 9vw; }
+    .toggle { gap: 0.5rem; font-size: 0.875rem; }
+  }
+
+  /* Lo contrario de la composición partida */
+  @media (max-width: 34.99rem), (max-width: 55.99rem) and (max-aspect-ratio: 2999/2000), (max-width: 55.99rem) and (min-height: 30.01rem), (max-aspect-ratio: 1249/1000) {
     /* Sitio para «Scroll para ver más» */
     :global(html.js) .svc__pin { padding-bottom: 3.25rem; }
-    /* Aire para que el quiebro del rayo se vea por encima del dispositivo */
-    :global(html.js) .carousel__stage { margin-top: 1.5rem; }
-    /* Pegado al borde inferior del dispositivo aunque a este le sobre alto */
-    .carousel__controls { transform: translateY(calc(-1 * max(0px, var(--dev-y, 0px) - var(--dev-h, 0px) / 2 - 1rem))); transition: transform 600ms var(--ease); }
-    :global(html.js) :is(.slide__points, .slide__cta) { display: none; }
-    /* Aquí se invierten el corte y el lado del texto */
-    :global(html.js) .slide--flip .slide__head { text-align: right; }
-    :global(html.js) .slide--flip .slide__text { margin-left: auto; }
+    /* El dispositivo empieza donde el corte ya ha bajado: el diente de roca queda a la vista, a un lado */
+    .slide__head { min-height: calc(var(--ink) + var(--fall) * 0.9 - var(--header-h) - 0.25rem); }
+    /* El interruptor no se mueve: siempre encima de «Scroll para ver más», sea PC o móvil */
+    :global(html.js) .slide__points { margin-top: 0.8rem; gap: 0.4375rem; font-size: 0.9375rem; line-height: 1.25; }
+    :global(html.js) .slide__cta { display: none; }
+    .slide__text { max-width: 21.5rem; }
+  }
+  @media (max-width: 34.99rem) and (max-height: 47.99rem), (max-width: 55.99rem) and (max-aspect-ratio: 2999/2000) and (max-height: 47.99rem) {
+    .slide__title { font-size: clamp(1.875rem, 9vw, 4rem); }
+    .slide--long .slide__title { font-size: clamp(1.375rem, 6.4vw, 3rem); }
+    .slide__text { margin-top: 0.375rem; font-size: 1rem; line-height: 1.25; }
+    :global(html.js) .slide__points { margin-top: 0.5rem; gap: 0.25rem; font-size: 0.875rem; line-height: 1.2; }
+  }
+  @media (max-width: 34.99rem) and (max-height: 38rem), (max-width: 55.99rem) and (max-aspect-ratio: 2999/2000) and (max-height: 38rem) {
+    :global(html.js) .slide__points { display: none; }
   }
 </style>
 

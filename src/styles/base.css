@@ -80,25 +80,42 @@ html:not(.gl-pending) .stage { display: none; }
    en vertical), b (arriba dcha.), esquina inferior dcha., d (abajo izda.) y n1 y n2 (quiebro del borde izquierdo,
    en ancho). El quiebro que no toca se pliega sobre su esquina: así la forma siempre se puede animar. */
 :root {
-  /* El título crece con el ancho: el rayo baja lo mismo */
-  --top: calc(var(--header-h) + clamp(0rem, 10.6vw - 2.6rem, 2.4rem));
-  --ax: 0%; --ay: calc(var(--top) + 9.75rem);
-  --m1x: 62%; --m1y: calc(var(--top) + 6.75rem);
-  --m2x: 42%; --m2y: calc(var(--top) + 8.75rem);
-  --by: calc(var(--top) + 5.75rem);
+  /* Lo que crecen dos renglones de título con el ancho */
+  --more: clamp(0rem, 21.2vw - 5.2rem, 3.5rem);
+  /* Hasta dónde llega el negro por su lado corto: debajo caben el título, la frase y las ventajas. El título crece con el ancho */
+  --ink: calc(var(--header-h) + 14.5rem + max(0rem, 12.2rem - 50vw) + var(--more));
+  /* Lo que baja el corte hasta el otro lado. El quiebro es un diente afilado, como en ancho: uno de roca y otro de luz */
+  --fall: min(26vw, 9rem);
+  --ax: 0%; --ay: var(--ink);
+  --m1x: 76%; --m1y: calc(var(--ink) + var(--fall) * 1.2);
+  --m2x: 63%; --m2y: calc(var(--ink) + var(--fall) * 0.4);
+  --by: calc(var(--ink) + var(--fall));
   --dx: 0%;
   --n1x: 0%; --n1y: var(--ay); --n2x: 0%; --n2y: var(--ay);
   --light-shape: polygon(var(--ax) var(--ay), var(--m1x) var(--m1y), var(--m2x) var(--m2y), 100% var(--by), 100% 100%, var(--dx) 100%, var(--n1x) var(--n1y), var(--n2x) var(--n2y));
 }
 /* Composición invertida (servicios pares) */
 :root.svc-flip {
-  --ay: calc(var(--top) + 5.75rem); --m1x: 58%; --m1y: calc(var(--top) + 8.75rem); --m2x: 38%; --m2y: calc(var(--top) + 6.75rem); --by: calc(var(--top) + 9.75rem);
+  --ay: calc(var(--ink) + var(--fall)); --m1x: 37%; --m1y: calc(var(--ink) + var(--fall) * 0.4); --m2x: 24%; --m2y: calc(var(--ink) + var(--fall) * 1.2); --by: var(--ink);
 }
-@media (min-width: 56rem) and (min-aspect-ratio: 5/4) {
+/* En tableta el título cabe en un renglón */
+@media (min-width: 45rem) { :root { --more: 0rem; } }
+/* Móviles bajos: texto más junto y corte menos inclinado. En los muy bajos no caben las ventajas (Services.astro) */
+@media (max-height: 47.99rem) {
+  :root, :root.svc-flip { --ink: calc(var(--header-h) + 10rem + max(0rem, 12.2rem - 50vw) + var(--more)); --fall: min(19vw, 7rem); }
+}
+@media (max-height: 38rem) {
+  :root, :root.svc-flip { --ink: calc(var(--header-h) + 7.75rem + var(--more)); --fall: min(16vw, 6rem); }
+}
+/* Pantallas anchas y, la segunda condición, móviles tumbados (scripts/split.ts) */
+@media (min-width: 56rem) and (min-aspect-ratio: 5/4), (min-width: 35rem) and (min-aspect-ratio: 3/2) and (max-height: 30rem) {
   :root, :root.svc-flip { --ay: 0%; --by: 0%; --m1x: 100%; --m1y: 0%; --m2x: 100%; --m2y: 0%; --n1y: 39%; --n2y: 56%; }
   :root { --ax: 69%; --n2x: 51%; --n1x: 47.5%; --dx: 34%; }
   /* Abajo cae más recto que su espejo: deja sitio al texto y al botón sobre el blanco */
   :root.svc-flip { --ax: 31%; --n2x: 49%; --n1x: 52.5%; --dx: 57%; }
+}
+@media (min-width: 35rem) and (min-aspect-ratio: 3/2) and (max-height: 30rem) {
+  :root { --header-h: 4rem; }
 }
 /* ---------- Muro de El proceso y de Contacto (scripts/wall.ts) ---------- */
 /* `--cut`, en cada sección: los cuatro puntos del rayo, en % de esta caja. Cara y canto en CSS, para cuando no hay WebGL. */

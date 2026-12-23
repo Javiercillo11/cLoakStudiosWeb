@@ -237,7 +237,7 @@ export class DeviceActor {
   /** Cómo va la cabecera sobre esa foto. */
   private skin?: Skin;
   /** Viaje entre secciones: hasta cerrarse y, con la imagen de destino (`back`), de vuelta. */
-  private trip?: Trip & { back: boolean; relay: boolean };
+  private trip?: Trip & { back: boolean };
   /** Imagen de la portada en pantalla: centro y ancho en píxeles, tal como la encuadra `object-fit: cover`. */
   private frame = { x: 0, y: 0, w: 1, h: 1 };
   /** Scroll en el que empieza Servicios. */
@@ -297,7 +297,7 @@ export class DeviceActor {
     const s = (this.el.closest('section') ?? this.el).getBoundingClientRect();
     this.yaw = split.matches ? SPLIT_YAW * (document.documentElement.classList.contains('svc-flip') ? -1 : 1) : 0;
     this.end = Math.max(1, s.top + scrollY);
-    const slot = this.slot();
+    const slot = this.slot(this.kind);
     // En el contenedor: también coloca el interruptor.
     const vars = this.el.parentElement!.style;
     vars.setProperty('--dev-y', `${slot.mid - this.rect.y}px`);
@@ -315,8 +315,10 @@ export class DeviceActor {
     const b = img.getBoundingClientRect();
     const k = Math.max(b.width / img.naturalWidth, b.height / img.naturalHeight);
     const [w, h] = [img.naturalWidth * k, img.naturalHeight * k];
-    const [px, py] = getComputedStyle(img).objectPosition.split(' ').map((v) => parseFloat(v) / 100);
-    this.frame = { x: b.left + (b.width - w) * px + w / 2, y: b.top + scrollY + (b.height - h) * py + h / 2, w, h };
+    // En % del espacio sobrante o, en móvil, en px.
+    const free = [b.width - w, b.height - h];
+    const [dx, dy] = getComputedStyle(img).objectPosition.split(' ').map((v, i) => (v.endsWith('%') ? (parseFloat(v) / 100) * free[i] : parseFloat(v)));
+    this.frame = { x: b.left + dx + w / 2, y: b.top + scrollY + dy + h / 2, w, h };
   }
 
   /** Cómo se reparten el sitio el dispositivo y su acompañante, si lo hay. */
@@ -354,14 +356,18 @@ export class DeviceActor {
 
   /** Con la sección partida el portátil va girado y a un lado: en perspectiva ocupa algo más que de frente. */
   private box(k: Kind) {
-    const m = k === 'pc' && split.matches ? 1.16 : 1;
+    // Aire alrededor.
+    const m = split.matches ? (k === 'pc' ? 1.16 : 1) : k === 'pc' ? 1.08 : 1.03;
     const w = this.duo(k)?.w ?? BOX[k].w;
     return { w: w * m, h: BOX[k].h * m };
   }
 
-  /** Centro (documento) y alto disponible en su hueco. */
-  private slot() {
-    return { mid: this.rect.y + this.rect.h / 2, h: this.rect.h };
+  /** Centro (documento) y alto disponible en su hueco. En vertical se apoya abajo: así no tapa el pico de la roca. */
+  private slot(k: Kind) {
+    const { y, w, h } = this.rect;
+    const box = this.box(k);
+    const used = split.matches ? h : Math.min(h, (w / box.w) * box.h);
+    return { mid: y + h - used / 2, h };
   }
 
   pauseClips(except?: string) {
@@ -527,9 +533,9 @@ export class DeviceActor {
     this.photo.anisotropy = 4;
   }
 
-  /** Empieza un viaje: desde Servicios el dispositivo ya está a la vista; desde las demás, su imagen llena la ventana. */
+  /** Empieza un viaje: desde Servicios sigue el dispositivo que está a la vista, hasta el final; desde las demás, su imagen llena la ventana. */
   private depart(trip: Trip) {
-    this.trip = { ...trip, back: false, relay: trip.inside && this.kind !== this.introKind };
+    this.trip = { ...trip, back: false };
     void this.stand.show();
     if (trip.inside) return;
     this.show(trip.from, trip.fromSkin);
@@ -546,7 +552,6 @@ export class DeviceActor {
       return;
     }
     trip.back = true;
-    this.setKind(this.introKind);
     this.show(trip.dark(), trip.toSkin);
   }
 
@@ -571,9 +576,7 @@ export class DeviceActor {
 
   /** Luz de la escena durante el paso: la portada va a oscuras y el dispositivo se ilumina al alejarse. */
   get glow() {
-    // Si en el viaje el móvil da paso al portátil, el relevo es a oscuras.
-    const relay = this.trip?.relay ? smooth(0, 0.08, Math.abs(this.q - CLOSED)) : 1;
-    return smooth(0.04, 0.26, this.q) * relay;
+    return smooth(0.04, 0.26, this.q);
   }
 
   /**
@@ -858,6 +861,7 @@ export class DeviceActor {
 
   private setKind(k: Kind) {
     this.kind = k;
+    this.el.dataset.model = k;
     this.models.pc.visible = k === 'pc';
     this.models.ph.visible = k === 'ph';
   }
@@ -931,7 +935,7 @@ export class DeviceActor {
     }
 
     const box = this.box(this.kind);
-    const { mid, h } = this.slot();
+    const { mid, h } = this.slot(this.kind);
     const fit = Math.min(r.w / box.w, h / box.h);
     const c = this.cur;
     const side = this.standSide();

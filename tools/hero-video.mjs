@@ -28,7 +28,8 @@ const gradient = (id, dir, stops) =>
     .map(([at, a]) => `<stop offset="${at}" stop-color="#fff" stop-opacity="${a}"/>`).join('')}</linearGradient>`;
 
 // `size`: alto del vídeo dentro del encuadre; `y`: dónde empieza. En vertical la puerta queda por
-// debajo del texto. El suelo se apaga hacia abajo, donde va «Scroll para descubrir».
+// debajo del texto y lejos de él y de los botones aun en su momento más grande: va del 43,7 % al 76,7 % del alto
+// (Hero.astro cuenta con ello). El suelo se apaga hacia abajo, donde va «Scroll para descubrir».
 const CUTS = [
   {
     name: 'hero', w: 1920, h: 1080, size: 1080, y: 0, crf: 22,
@@ -36,9 +37,9 @@ const CUTS = [
     v: [[0, 0], [0.788, 0], [0.814, 0.45], [0.833, 0.7], [0.88, 0.86], [0.95, 0.96], [1, 1]],
   },
   {
-    name: 'hero-vertical', w: 720, h: 1568, size: 1082, y: 486, crf: 23,
+    name: 'hero-vertical', w: 720, h: 1568, size: 880, y: 495, crf: 23,
     x: [[0, 0], [1, 0]],
-    v: [[0, 1], ...fade(0.312, 0.46, 1, 0), [0.862, 0], [0.885, 0.55], [0.93, 0.85], [1, 1]],
+    v: [[0, 1], ...fade(0.317, 0.4375, 1, 0), [0.764, 0], [0.783, 0.55], [0.82, 0.85], [0.875, 1], [1, 1]],
   },
 ];
 

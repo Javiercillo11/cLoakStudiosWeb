@@ -21,7 +21,9 @@ import { DIST, type Stage } from './stage';
  * grosor, suelo, luz y paralaje. Todo son sombreadores propios sin luces ni sombras de Three.js: el coste es fijo.
  */
 const FRONT = -1.7; // z de la cara del muro: justo detrás de los dispositivos
-const THICK = 3;
+/** Grosor del muro, y cuánta luz recibe su canto. En vertical se mira desde abajo: con el mismo grosor parecería una viga. */
+const THICK = { wide: 3, tall: 1.5 };
+const TONE = { wide: 1, tall: 0.62 };
 /** Inclinación del suelo: la misma con la que se posa el portátil (REST en devices.ts). */
 export const TILT = 0.16;
 const HINGE = 0.42; // rad que cede el muro hacia la sala al cambiar de forma
@@ -110,6 +112,7 @@ export class Room {
   private floor = Number.NaN;
   private size = new Vector2(1, 1);
   private readonly calm = !document.documentElement.classList.contains('motion');
+  private tone = { value: 1 };
   private shared = {
     uEdge: { value: this.pts },
     uFloor: { value: 0 },
@@ -200,19 +203,19 @@ export class Room {
         }`,
     });
     const sideMat = new ShaderMaterial({
-      uniforms: this.shared,
+      uniforms: { ...this.shared, uTone: this.tone },
       vertexShader: /* glsl */ `
         attribute vec3 aSide; varying vec3 vS;
         void main() { vS = aSide; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
       fragmentShader: /* glsl */ `
-        varying vec3 vS;
+        varying vec3 vS; uniform float uTone;
         ${NOISE} ${STONE}
         void main() {
           // vS: a lo largo del corte, profundidad (0 delante, 1 sala) y cuánto mira hacia el suelo iluminado.
           float grit = rough(vec2(vS.x * 3.2, vS.y * 5.1));
           float vein = smoothstep(0.42, 0.5, noise(vec2(vS.x * 1.7 + vS.y * 1.35, vS.y * 2.25 - vS.x * 0.4)));
           float v = mix(0.13, 0.8, pow(vS.y, 0.8)) * (0.82 + 0.18 * vS.z) * (0.72 + 0.42 * grit) * (0.93 + 0.07 * vein);
-          gl_FragColor = vec4(min(v, 0.93) * vec3(1.0, 0.975, 0.945), 1.0);
+          gl_FragColor = vec4(uTone * min(v, 0.93) * vec3(1.0, 0.975, 0.945), 1.0);
         }`,
     });
     const dyn = (g: BufferGeometry, name: string, n: number, size: number) =>
@@ -382,6 +385,7 @@ export class Room {
   /** Geometría del muro: cara y canto. Son 18 vértices, así que se rehace en cada fotograma. */
   private build(wide: boolean) {
     const p = this.pts;
+    this.tone.value = wide ? TONE.wide : TONE.tall;
     const far = wide
       ? [new Vector2(-FAR, p[3].y), new Vector2(-FAR, p[0].y)]
       : [new Vector2(p[3].x, FAR), new Vector2(p[0].x, FAR)];
@@ -402,7 +406,7 @@ export class Room {
       const len = a.distanceTo(b) || 1;
       const down = 0.5 + 0.5 * (wide ? (a.x - b.x) / len : 1);
       [a, a, b, b].forEach((v, i) => {
-        sp.setXYZ(s * 4 + i, v.x, v.y, FRONT - (i % 2) * THICK);
+        sp.setXYZ(s * 4 + i, v.x, v.y, FRONT - (i % 2) * (wide ? THICK.wide : THICK.tall));
         sa.setXYZ(s * 4 + i, along + (i > 1 ? len : 0), i % 2, down);
       });
       along += len;

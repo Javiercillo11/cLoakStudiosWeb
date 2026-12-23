@@ -55,6 +55,21 @@ test.describe('cambio de sección con botones', () => {
     expect(errors).toEqual([]);
   });
 
+  test('con la vista móvil elegida, el viaje empieza y acaba con el móvil', async ({ page }) => {
+    await page.goto('./#servicios');
+    await ready(page);
+    const device = page.locator('[data-device]');
+    await page.locator('[data-toggle]').click();
+    await expect(device).toHaveAttribute('data-model', 'ph', { timeout: 20_000 });
+    await page.evaluate(() => {
+      const el = document.querySelector<HTMLElement>('[data-device]')!;
+      new MutationObserver(() => (el.dataset.seen = `${el.dataset.seen ?? ''} ${el.dataset.model}`)).observe(el, { attributeFilter: ['data-model'] });
+    });
+    await press(page, nav('contacto'), 'contacto');
+    expect((await device.getAttribute('data-seen')) ?? '').not.toMatch(/pc/);
+    expect(await trips(page)).toBe(1);
+  });
+
   test('con el teclado y el scroll siguen los pasos de siempre', async ({ page }) => {
     await page.goto('./#proceso');
     await ready(page);

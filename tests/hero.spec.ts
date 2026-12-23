@@ -29,6 +29,41 @@ test.describe('portada', () => {
     });
   }
 
+  for (const [width, height] of [[320, 568], [360, 640], [360, 800], [390, 664], [390, 844], [430, 800], [430, 932], [600, 960]]) {
+    test(`en móvil (${width}×${height}) los botones van abajo, entre la puerta y el borde`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto('./');
+      const m = await page.evaluate(() => {
+        const img = document.querySelector('[data-hero-poster]')!;
+        const y = parseFloat(getComputedStyle(img).objectPosition.split(' ')[1]);
+        const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+        // La puerta en su momento más grande del vídeo (tools/hero-video.mjs)
+        const door = [0.437, 0.767].map((k) => y + k * Math.max(innerWidth * (1568 / 720), innerHeight));
+        return { door, text: box('.hero__sub').bottom, top: box('.hero__actions').top, bottom: box('.hero__actions').bottom };
+      });
+      expect(m.text).toBeLessThan(m.door[0] - 12);
+      expect(m.top).toBeGreaterThan(m.door[1] + 16);
+      expect(m.bottom).toBeLessThanOrEqual(height);
+    });
+  }
+
+  test('cada frase del titular va en una línea, sin llegar a la puerta', async ({ page }) => {
+    await page.goto('./');
+    await page.evaluate(() => document.fonts.ready);
+    for (const [width, height, door] of [[1892, 939, 833], [1440, 900, 612], [1280, 720, 550], [1024, 600, 440], [1100, 735, 502], [1024, 1024, 547], [390, 800, 390]]) {
+      await page.setViewportSize({ width, height });
+      const lines = await page.locator('h1 span').evaluateAll((els) => els.map((el) => {
+        const r = document.createRange();
+        r.selectNodeContents(el);
+        return { right: r.getBoundingClientRect().right, rows: r.getClientRects().length };
+      }));
+      for (const l of lines) {
+        expect(l.rows).toBe(1);
+        expect(l.right).toBeLessThan(door);
+      }
+    }
+  });
+
   test('el sonido solo pone «On» cuando suena, y arranca con un clic en el botón o en la página', async ({ playwright, baseURL }) => {
     // Como en un navegador normal: sin un gesto no se puede reproducir audio.
     const browser = await playwright.chromium.launch({ args: ['--autoplay-policy=document-user-activation-required'] });

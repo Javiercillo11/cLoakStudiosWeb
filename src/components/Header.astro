@@ -136,10 +136,13 @@ const links = [
   }
 
   /* Sobre el lado blanco de Servicios: cabecera transparente y el sonido, sobre negro liso */
-  @media (min-width: 56rem) and (min-aspect-ratio: 5/4) {
+  @media (min-width: 56rem) and (min-aspect-ratio: 5/4), (min-width: 35rem) and (min-aspect-ratio: 3/2) and (max-height: 30rem) {
     :global(html.on-light) .header.is-stuck { background: transparent; }
     :global(html.on-light) .sound { background-color: var(--space); border-color: var(--space); color: var(--text); --on: rgb(var(--glow)); --cut-bg: var(--white); --cut-fg: var(--space); --cut-line: var(--space); --focus: var(--space); }
-    /* Con la composición invertida la diagonal deja el menú sobre el blanco */
+    :global(html.on-light) .menu-btn { background-color: var(--space); border-color: var(--space); color: var(--text); --focus: var(--space); }
+  }
+  /* Con la composición invertida la diagonal deja el menú sobre el blanco; desplegado en móvil va sobre negro */
+  @media (min-width: 48rem) and (min-aspect-ratio: 5/4) {
     :global(html:is(.svc-flip, .in-room).nav-dark) .nav__link { color: #6a6968; --focus: var(--space); }
     :global(html:is(.svc-flip, .in-room).nav-dark) .nav__link:is(:hover, [aria-current='true']) { color: var(--space); }
   }

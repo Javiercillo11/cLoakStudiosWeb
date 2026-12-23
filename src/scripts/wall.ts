@@ -1,5 +1,5 @@
 /**
- * Muro de Contacto, y el de «El proceso» mientras no hay escena 3D: la misma piedra rota por el rayo que en Servicios
+ * Muro de Contacto y de su pie en vertical, y el de «El proceso» mientras no hay escena 3D: la misma piedra rota por el rayo que en Servicios
  * (three/room.ts), vista de frente y con su canto. Es un sombreador en un lienzo propio que solo se dibuja al cambiar de
  * tamaño o, en Contacto, al mover el ratón: la piedra lo sigue como en las demás pantallas. Sin WebGL queda el mismo corte hecho con CSS.
  */
@@ -15,6 +15,7 @@ const FRAG = /* glsl */ `
   uniform vec2 uRes, uCut[4], uEye; // px CSS
   uniform float uPx, uBack; // uBack: tamaño del fondo del corte respecto a la cara, visto desde el ojo
   uniform vec2 uFar; // hacia el lado macizo
+  uniform float uTone; // luz del canto (TONE en three/room.ts)
   uniform vec2 uShift; // lo que se ha movido la cara: la mancha de la piedra va con ella
   float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   float noise(vec2 p) {
@@ -61,7 +62,7 @@ const FRAG = /* glsl */ `
     float grit = rough(vec2(z.x * 3.2, z.y * 5.1));
     float vein = smoothstep(0.42, 0.5, noise(vec2(z.x * 1.7 + z.y * 1.35, z.y * 2.25 - z.x * 0.4)));
     float v = mix(0.13, 0.8, pow(z.y, 0.8)) * (0.82 + 0.18 * down) * (0.72 + 0.42 * grit) * (0.93 + 0.07 * vein);
-    vec3 edge = min(v, 0.93) * vec3(1.0, 0.975, 0.945);
+    vec3 edge = uTone * min(v, 0.93) * vec3(1.0, 0.975, 0.945);
 
     float alpha = max(face, side);
     vec3 col = mix(edge, front, face) + (hash(gl_FragCoord.xy) - 0.5) / 255.0;
@@ -105,7 +106,7 @@ function start(host: HTMLElement) {
   gl.enableVertexAttribArray(0);
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   const u = (name: string) => gl.getUniformLocation(program, name);
-  const at = { res: u('uRes'), cut: u('uCut'), eye: u('uEye'), px: u('uPx'), back: u('uBack'), far: u('uFar'), shift: u('uShift') };
+  const at = { res: u('uRes'), cut: u('uCut'), eye: u('uEye'), px: u('uPx'), back: u('uBack'), far: u('uFar'), shift: u('uShift'), tone: u('uTone') };
 
   host.classList.add('has-stone');
   view.addEventListener('webglcontextlost', () => {
@@ -133,11 +134,15 @@ function start(host: HTMLElement) {
     gl.viewport(0, 0, bw, bh);
     gl.uniform2f(at.res, bw, bh);
     gl.uniform2fv(at.cut, new Float32Array(cut.flat()));
-    if (split.matches) gl.uniform2f(at.eye, w * 0.82 + ex, h * 0.5 + ey);
+    // La del pie es maciza hacia abajo y se ve desde arriba.
+    const floor = 'floor' in host.dataset;
+    if (floor) gl.uniform2f(at.eye, w * 0.5, h * -1.4);
+    else if (split.matches) gl.uniform2f(at.eye, w * 0.82 + ex, h * 0.5 + ey);
     else gl.uniform2f(at.eye, w * 0.5 + ex, h * 1.6 + ey);
     gl.uniform2f(at.shift, shift[0], shift[1]);
-    gl.uniform2f(at.far, split.matches ? -1 : 0.0001, split.matches ? 0.0001 : -1);
-    gl.uniform1f(at.back, split.matches ? 0.93 : 0.955);
+    gl.uniform2f(at.far, split.matches ? -1 : 0.0001, split.matches ? 0.0001 : floor ? 1 : -1);
+    gl.uniform1f(at.back, split.matches ? 0.93 : 0.977);
+    gl.uniform1f(at.tone, split.matches ? 1 : 0.62);
     gl.uniform1f(at.px, px);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
