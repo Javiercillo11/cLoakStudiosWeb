@@ -19,7 +19,7 @@ const tall = '(max-aspect-ratio: 2/3)';
   <!-- Todo el contenido se retira a la vez al bajar -->
   <div class="hero__copy" data-hero-copy>
     <h1 class="hero__heading" id="hero-title"><span>Tu negocio.</span> <span>Su próxima versión.</span></h1>
-    <p class="hero__sub">Desarrollamos soluciones digitales que conectan tecnología, diseño y resultados.</p>
+    <p class="hero__sub">Páginas web, apps, portfolios personales, cartas digitales con QR, placas NFC y más soluciones digitales a medida.</p>
     <div class="hero__actions">
       <a class="btn btn--primary" href="#contacto">Pide tu proyecto</a>
       <a class="hero__ghost" href="#servicios">Ver servicios</a>
@@ -89,7 +89,7 @@ const tall = '(max-aspect-ratio: 2/3)';
   @media (max-aspect-ratio: 3/2) and (min-aspect-ratio: 2/3) {
     .hero__fill { object-position: 30% 50%; }
     .hero__copy { --to-door: calc(30vw + 23.5svh - var(--gutter) - 1.5rem); }
-    .hero__sub { max-width: 21em; }
+    .hero__sub { max-width: min(21em, var(--to-door)); }
   }
   /* Móvil en vertical: texto arriba y la puerta debajo */
   @media (max-aspect-ratio: 2/3) {
@@ -117,6 +117,10 @@ const tall = '(max-aspect-ratio: 2/3)';
   @media (max-aspect-ratio: 56/100) and (min-height: 44rem), (max-aspect-ratio: 2/3) and (min-height: 56rem) {
     .hero { --below: 10.75rem; }
     .hero__scroll { display: grid; margin-top: 0.5rem; }
+  }
+  /* Móvil muy estrecho: el subtítulo cabe en tres líneas y no llega a la puerta */
+  @media (max-width: 22rem) and (max-aspect-ratio: 2/3) {
+    .hero__sub { margin-top: 0.625rem; font-size: 0.9rem; }
   }
   /* Sin alto suficiente chocaría con el texto */
   @media (max-height: 36rem) {

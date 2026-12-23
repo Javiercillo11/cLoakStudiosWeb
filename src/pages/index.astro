@@ -5,11 +5,35 @@ import Hero from '../components/Hero.astro';
 import Services from '../components/Services.astro';
 import Process from '../components/Process.astro';
 import Contact from '../components/Contact.astro';
+import { WHATSAPP } from '../site';
+
+const url = Astro.site!.href;
+// Datos del negocio para los buscadores. Sin calle: se trabaja en el local del cliente, no en una oficina.
+const business = {
+  '@context': 'https://schema.org',
+  '@type': 'ProfessionalService',
+  '@id': `${url}#negocio`,
+  name: 'cLoak Studios',
+  url,
+  logo: new URL('assets/img/logo.webp', url).href,
+  image: new URL('og.jpg', url).href,
+  description: 'Páginas web, apps de gestión a medida, portfolios personales en tarjetas NFC, cartas digitales con QR y placas NFC para reseñas.',
+  telephone: `+${WHATSAPP}`,
+  address: { '@type': 'PostalAddress', addressLocality: 'Toledo', addressRegion: 'Toledo', addressCountry: 'ES' },
+  makesOffer: [
+    'Páginas web para negocios',
+    'Apps a medida para gestionar el negocio',
+    'Carta digital con QR',
+    'Portfolio personal en tarjetas de negocio con NFC',
+    'Placas NFC para conseguir reseñas',
+  ].map((name) => ({ '@type': 'Offer', itemOffered: { '@type': 'Service', name } })),
+};
 ---
 <Base
-  title="cLoak Studios — Páginas web y aplicaciones a medida para tu negocio"
-  description="cLoak Studios digitaliza tu negocio: páginas web, apps para gestionar tu negocio, carta digital con QR y placas NFC para conseguir reseñas. Trato directo y soluciones a medida."
+  title="cLoak Studios | Páginas web y apps a medida en Toledo"
+  description="Páginas web, apps de gestión, portfolios personales, carta digital con QR y placas NFC para reseñas. Estudio en Toledo: soluciones a medida y trato directo."
 >
+  <script type="application/ld+json" is:inline set:html={JSON.stringify(business)} />
   <Header />
   <main class="page" id="contenido">
     <Hero />

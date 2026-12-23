@@ -10,7 +10,7 @@ web
 Astro (static output) + Three.js + GSAP (ScrollToPlugin), modelos hechos en Blender y optimizados con gltf-transform, pruebas con Playwright. Fijado por el brief del usuario. Despliegue en GitHub Pages con el dominio `cloakstudios.app`.
 
 ## Users
-Dueños y responsables de negocios locales y pymes, por igual, que quieren digitalizar su negocio y no tienen por qué tener perfil técnico. Llegan a la web para entender qué hace cLoak Studios y pedir un proyecto.
+Dueños y responsables de negocios locales y pymes (Toledo es la zona principal, pero la web no debe sonar a que solo se trabaja allí), por igual, que quieren digitalizar su negocio y no tienen por qué tener perfil técnico. Llegan a la web para entender qué hace cLoak Studios y pedir un proyecto.
 
 ## Product Purpose
 Web corporativa de una sola página de cLoak Studios. Presenta los servicios y lleva al visitante a enviar una solicitud de contacto.
