@@ -18,7 +18,7 @@ html {
 }
 /* Pantallas táctiles: el navegador encaja cada sección al soltar el dedo */
 @media (pointer: coarse) {
-  html.motion:not(.is-snapping) { scroll-snap-type: y mandatory; }
+  html.motion:not(.is-snapping, .doc) { scroll-snap-type: y mandatory; }
   html.motion :is(main > section, .svc__stop) { scroll-snap-align: start; scroll-snap-stop: always; }
   html.motion .footer { scroll-snap-align: end; }
 }

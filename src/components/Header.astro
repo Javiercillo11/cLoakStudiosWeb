@@ -1,5 +1,13 @@
 ---
+import { servicePages } from '../data/services';
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+
+interface Props {
+  /** En la página de un servicio: cuál. Los enlaces llevan entonces a la portada. */
+  page?: string;
+}
+const { page } = Astro.props;
+const home = page ? base : '';
 const links = [
   { href: '#portada', label: 'Inicio' },
   { href: '#servicios', label: 'Servicios' },
@@ -7,25 +15,40 @@ const links = [
   { href: '#contacto', label: 'Contacto' },
 ];
 ---
-<header class="header" data-header>
-  <a class="brand" href="#portada" aria-label="cLoak Studios, ir al inicio">
+<header class:list={['header', { 'header--page': page }]} data-header>
+  <a class="brand" href={page ? base : '#portada'} aria-label="cLoak Studios, ir al inicio">
     <img class="brand__img" src={`${base}assets/img/logo.webp`} alt="" width="333" height="120" decoding="async" />
   </a>
 
   <nav class="nav" id="nav" aria-label="Secciones">
     <ul class="nav__list">
-      {links.map((l) => <li><a class="nav__link" href={l.href}>{l.label}</a></li>)}
+      {links.map((l) =>
+        l.href === '#servicios' ? (
+          <li class="has-sub" data-sub>
+            <a class="nav__link" href={home + l.href} aria-current={page ? 'true' : undefined}>{l.label}</a>
+            <button class="sub-btn" type="button" aria-expanded="false" aria-controls="nav-servicios" aria-label="Ver las páginas de cada servicio">
+              <svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" /></svg>
+            </button>
+            <ul class="sub" id="nav-servicios">
+              {servicePages.map((p) => <li><a class="sub__link" href={`${base}${p.slug}/`} aria-current={p.id === page ? 'page' : undefined}>{p.nav}</a></li>)}
+            </ul>
+          </li>
+        ) : (
+          <li><a class="nav__link" href={home + l.href}>{l.label}</a></li>
+        ),
+      )}
     </ul>
   </nav>
 
   <div class="header__actions">
     <!-- Hilo musical: «Sonido ≈ On», del portfolio (scripts/sound.ts) -->
-    <button class="sound" type="button" aria-pressed="false" aria-label="Sonido ambiente" data-sound>
+    {page && <a class="btn btn--sm header__cta" href={`${base}?servicio=${page}#contacto`}>Pedir presupuesto</a>}
+    {!page && <button class="sound" type="button" aria-pressed="false" aria-label="Sonido ambiente" data-sound>
       <span class="sound__word" aria-hidden="true">Sonido</span>
       <svg class="sound__threads" viewBox="0 0 48 18" aria-hidden="true"><path d="M2 9H46" /><path d="M2 9H46" /><path d="M2 9H46" /><path d="M2 9H46" /></svg>
       <span class="sound__state" aria-hidden="true" data-sound-state>Off</span>
       <canvas class="sound__rain" aria-hidden="true"></canvas>
-    </button>
+    </button>}
     <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav" data-menu>
       <span class="sr-only">Menú</span>
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
@@ -59,6 +82,37 @@ const links = [
     transition: color var(--t-micro) var(--ease);
   }
   .nav__link:hover, .nav__link[aria-current='true'] { color: var(--text); }
+
+  /* Páginas de los servicios: al pasar el ratón por «Servicios» o con su flecha */
+  .has-sub { position: relative; display: flex; align-items: center; }
+  .sub-btn {
+    display: grid; place-items: center; width: 1.5rem; height: 2.75rem; margin-left: -0.5rem; padding: 0;
+    border: 0; background: none; color: var(--text-2); cursor: pointer; transition: color var(--t-micro) var(--ease);
+  }
+  .sub-btn svg { transition: rotate var(--t-content) var(--ease); }
+  .sub-btn:hover { color: var(--text); }
+  .sub__link {
+    display: flex; align-items: center; min-height: 2.75rem; padding-inline: 1rem; border-radius: 0.5rem;
+    color: var(--text-2); font: 400 1rem / 1.2 var(--font-text); text-decoration: none; white-space: nowrap;
+    transition: color var(--t-micro) var(--ease), background-color var(--t-micro) var(--ease);
+  }
+  .sub__link:hover, .sub__link[aria-current] { color: var(--text); }
+  :global(html:not(.js)) .sub-btn { display: none; }
+  @media (min-width: 48rem) {
+    .sub {
+      position: absolute; left: -0.5rem; top: 100%; padding: 0.5rem;
+      border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--space); --focus: var(--white);
+      visibility: hidden; opacity: 0; transform: translateY(-0.375rem);
+      transition: opacity var(--t-micro) linear, transform var(--t-content) var(--ease), visibility 0s linear var(--t-micro);
+    }
+    .sub__link:hover { background: var(--fill-strong); }
+    .has-sub:global(.is-open) .sub, :global(html:not(.js)) .has-sub:focus-within .sub { visibility: visible; opacity: 1; transform: none; transition-delay: 0s; }
+    .has-sub:global(.is-open) .sub-btn svg { rotate: 180deg; }
+    @media (hover: hover) {
+      .has-sub:hover:not(:global(.is-shut)) .sub { visibility: visible; opacity: 1; transform: none; transition-delay: 0s; }
+      .has-sub:hover:not(:global(.is-shut)) .sub-btn svg { rotate: 180deg; }
+    }
+  }
 
   .header__actions { grid-column: -2; justify-self: end; display: flex; align-items: center; gap: 0.5rem; }
 
@@ -123,6 +177,11 @@ const links = [
     }
     .nav__list { flex-direction: column; gap: 0; padding: 0.5rem var(--gutter) 1rem; }
     .nav__link { width: 100%; min-height: 3.25rem; font-size: 1.0625rem; padding-inline: 0; }
+    .nav { max-height: calc(100svh - var(--header-h)); overflow-y: auto; }
+    .has-sub { display: block; }
+    .sub-btn, .header__cta { display: none; }
+    .sub { padding: 0 0 0.5rem 1rem; border-left: 1px solid var(--line-strong); }
+    .sub__link { padding-inline: 0; }
     :global(html.js) .nav { visibility: hidden; opacity: 0; transform: translateY(-0.5rem);
       transition: opacity var(--t-content) var(--ease), transform var(--t-content) var(--ease), visibility 0s linear var(--t-content); }
     :global(html.js) .nav.is-open { visibility: visible; opacity: 1; transform: none; transition-delay: 0s; }
@@ -141,9 +200,14 @@ const links = [
     :global(html.on-light) .sound { background-color: var(--space); border-color: var(--space); color: var(--text); --on: rgb(var(--glow)); --cut-bg: var(--white); --cut-fg: var(--space); --cut-line: var(--space); --focus: var(--space); }
     :global(html.on-light) .menu-btn { background-color: var(--space); border-color: var(--space); color: var(--text); --focus: var(--space); }
   }
+  /* Páginas de servicio: arriba del todo el botón cae sobre la sala; con la cabecera ya en negro, al revés */
+  .header--page .header__cta { --btn-bg: var(--white); --btn-fg: var(--space); --btn-line: var(--white); --cut-bg: var(--space); --cut-fg: var(--text); --cut-line: rgb(255 255 255 / 0.5); }
+  @media (min-width: 56rem) and (min-aspect-ratio: 5/4), (min-width: 35rem) and (min-aspect-ratio: 3/2) and (max-height: 30rem) {
+    .header--page:not(:global(.is-stuck)) .header__cta { --btn-bg: var(--space); --btn-fg: var(--text); --btn-line: var(--space); --cut-bg: var(--white); --cut-fg: var(--space); --cut-line: var(--space); --focus: var(--space); }
+  }
   /* Con la composición invertida la diagonal deja el menú sobre el blanco; desplegado en móvil va sobre negro */
   @media (min-width: 48rem) and (min-aspect-ratio: 5/4) {
-    :global(html:is(.svc-flip, .in-room).nav-dark) .nav__link { color: #6a6968; --focus: var(--space); }
+    :global(html:is(.svc-flip, .in-room).nav-dark) :is(.nav__link, .sub-btn) { color: #6a6968; --focus: var(--space); }
     :global(html:is(.svc-flip, .in-room).nav-dark) .nav__link:is(:hover, [aria-current='true']) { color: var(--space); }
   }
 
@@ -171,7 +235,32 @@ const links = [
   nav.addEventListener('click', (e) => {
     if ((e.target as HTMLElement).closest('a')) setOpen(false);
   });
+  // Desplegable de «Servicios»: con ratón se abre solo (CSS); la flecha es para teclado y pantallas táctiles.
+  const sub = nav.querySelector<HTMLElement>('[data-sub]')!;
+  const subBtn = sub.querySelector<HTMLButtonElement>('.sub-btn')!;
+  const setSub = (open: boolean) => {
+    sub.classList.toggle('is-open', open);
+    subBtn.setAttribute('aria-expanded', String(open));
+  };
+  /** Con Escape se cierra también el que abrió el ratón, hasta que vuelva a entrar. */
+  function closeSub(shut = false) {
+    if (shut && sub.matches(':hover')) sub.classList.add('is-shut');
+    if (sub.classList.contains('is-open') && sub.contains(document.activeElement)) subBtn.focus();
+    setSub(false);
+  }
+  subBtn.addEventListener('click', () => {
+    sub.classList.remove('is-shut');
+    setSub(!sub.classList.contains('is-open'));
+  });
+  sub.addEventListener('pointerleave', (e) => {
+    sub.classList.remove('is-shut');
+    if (e.pointerType === 'mouse') setSub(false);
+  });
+  sub.addEventListener('focusout', (e) => sub.contains(e.relatedTarget as Node | null) || setSub(false));
+  document.addEventListener('pointerdown', (e) => sub.contains(e.target as Node) || setSub(false));
+
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeSub(true);
     if (e.key === 'Escape' && btn.getAttribute('aria-expanded') === 'true') {
       setOpen(false);
       btn.focus();
@@ -186,7 +275,7 @@ const links = [
 
   // Qué tiene detrás la cabecera. En los pasos con 3D lo decide three/devices.ts, según por dónde va el blanco.
   const root = document.documentElement;
-  const contact = document.getElementById('contacto')!;
+  const contact = document.getElementById('contacto'); // no está en las páginas de servicio
   const under = (id: string) => {
     const box = document.getElementById(id)?.getBoundingClientRect();
     const mid = header.offsetHeight / 2;
@@ -196,13 +285,13 @@ const links = [
     if (root.matches('.bridge, .sealing')) return;
     const [services, room] = [under('servicios'), under('proceso')];
     // El proceso abre con el menú sobre blanco; al irse, la roca se ensancha y lo alcanza.
-    root.classList.toggle('nav-dark', services || (room && contact.getBoundingClientRect().top > innerHeight * 0.42));
+    root.classList.toggle('nav-dark', services || (room && !!contact && contact.getBoundingClientRect().top > innerHeight * 0.42));
     // En El proceso el menú cae en la sala, como en los servicios con la composición invertida.
     root.classList.toggle('in-room', room);
     // En Contacto, en ancho, el botón de sonido cae en la sala.
     root.classList.toggle('on-light', services || room || (split.matches && under('contacto')));
     // Hacia el pie la cabecera, que ahí es transparente, sube con la página: no se monta sobre el titular.
-    const past = split.matches ? Math.min(header.offsetHeight + 40, Math.max(0, -contact.getBoundingClientRect().top)) : 0;
+    const past = contact && split.matches ? Math.min(header.offsetHeight + 40, Math.max(0, -contact.getBoundingClientRect().top)) : 0;
     header.style.transform = past > 1 ? `translateY(${-past}px)` : '';
   };
   addEventListener('scroll', check, { passive: true });

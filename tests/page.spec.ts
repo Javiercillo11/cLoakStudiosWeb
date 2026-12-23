@@ -132,7 +132,7 @@ test.describe('página completa', () => {
     await page.keyboard.press('Tab');
     await expect(page.getByRole('link', { name: 'Saltar al contenido' })).toBeFocused();
     const seen: string[] = [];
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 10; i++) {
       await page.keyboard.press('Tab');
       const info = await page.evaluate(() => {
         const el = document.activeElement as HTMLElement;
@@ -142,7 +142,7 @@ test.describe('página completa', () => {
       expect(info.outline, `foco visible en «${info.name}»`).toBe(true);
       seen.push(info.name);
     }
-    expect(seen).toEqual(['cLoak Studios, ir al inicio', 'Inicio', 'Servicios', 'Proceso', 'Contacto', 'Sonido ambiente', 'Pide tu proyecto', 'Ver servicios', 'Scroll para ver más']);
+    expect(seen).toEqual(['cLoak Studios, ir al inicio', 'Inicio', 'Servicios', 'Ver las páginas de cada servicio', 'Proceso', 'Contacto', 'Sonido ambiente', 'Pide tu proyecto', 'Ver servicios', 'Scroll para ver más']);
   });
 
   test('móvil de gama media: carga lenta y CPU limitada mantienen LCP y CLS en objetivo', async ({ browser }) => {

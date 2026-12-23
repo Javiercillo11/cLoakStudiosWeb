@@ -1,0 +1,221 @@
+---
+// Una página por servicio, para quien llega buscándolo. Textos en src/data/services.ts.
+import Base from '../layouts/Base.astro';
+import Header from '../components/Header.astro';
+import Social from '../components/Social.astro';
+import { servicePages, type ServicePage } from '../data/services';
+import { WHATSAPP } from '../site';
+
+export function getStaticPaths() {
+  return servicePages.map((page) => ({ params: { slug: page.slug }, props: { page } }));
+}
+const { page } = Astro.props as { page: ServicePage };
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const quote = `${base}?servicio=${page.id}#contacto`;
+const whatsapp = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(`¡Hola! Quería pedir información sobre: ${page.nav}.`)}`;
+const others = servicePages.filter((p) => p !== page);
+const size = page.main.kind === 'pc' ? { width: 1280, height: 720 } : { width: 540, height: 1176 };
+const sideSize = { ph: { width: 540, height: 1176 }, stand: { width: 960, height: 1120 }, card: { width: 1360, height: 800 } }[page.side.kind];
+
+const url = Astro.site!.href;
+const service = {
+  '@context': 'https://schema.org',
+  '@type': 'Service',
+  name: page.h1,
+  description: page.description,
+  url: new URL(`${page.slug}/`, url).href,
+  provider: { '@type': 'ProfessionalService', '@id': `${url}#negocio`, name: 'cLoak Studios', url },
+};
+---
+<Base title={page.title} description={page.description} plain>
+  <script type="application/ld+json" is:inline set:html={JSON.stringify(service)} />
+  <Header page={page.id} />
+  <main class="page" id="contenido">
+    <section class="top" aria-labelledby="titulo">
+      <div class="top__intro">
+        <!-- La misma roca rota por el rayo que en la portada (scripts/wall.ts), sin escena 3D -->
+        <div class="wall" data-wall aria-hidden="true"><i class="wall__edge"></i><i class="wall__face"></i><canvas></canvas></div>
+        <div class="top__copy">
+          <h1 id="titulo">{page.h1}</h1>
+          <p>{page.lead}</p>
+          <div class="actions">
+            <a class="btn btn--primary" href={quote}>Pedir presupuesto</a>
+            <a class="btn" href={whatsapp} target="_blank" rel="noopener">WhatsApp</a>
+          </div>
+        </div>
+      </div>
+      <figure class:list={['media', `media--${page.main.kind}`, `media--with-${page.side.kind}`]}>
+        <div class="media__set" role="img" aria-label={page.mediaLabel}>
+          <video class="media__main" data-clip poster={`${base}assets/screens/${page.main.name}.webp`} {...size} muted loop playsinline preload="none" tabindex="-1">
+            <source src={`${base}assets/video/${page.main.name}.mp4`} type="video/mp4" />
+          </video>
+          <img class="media__side" src={`${base}assets/screens/${page.side.name}.webp`} alt="" {...sideSize} decoding="async" />
+        </div>
+        {page.demo && <figcaption><a href={page.demo.href} target="_blank" rel="noopener">Ver la maqueta de {page.demo.site}</a></figcaption>}
+      </figure>
+    </section>
+
+    <section class="block block--side" aria-labelledby="incluye">
+      <h2 id="incluye">Qué incluye</h2>
+      <ul class="includes">
+        {page.includes.map(([name, text]) => <li><h3>{name}</h3><p>{text}</p></li>)}
+      </ul>
+    </section>
+
+    <section class="block" aria-labelledby="como">
+      <h2 id="como">Cómo funciona</h2>
+      <ol class="steps">
+        {page.steps.map(([name, text]) => <li><h3>{name}</h3><p>{text}</p></li>)}
+      </ol>
+    </section>
+
+    <section class="block block--side" aria-labelledby="preguntas">
+      <h2 id="preguntas">Preguntas frecuentes</h2>
+      <div class="faq">
+        {page.faq.map(([q, a]) => (
+          <details>
+            <summary><h3>{q}</h3><svg viewBox="0 0 12 12" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" /></svg></summary>
+            <p>{a}</p>
+          </details>
+        ))}
+      </div>
+    </section>
+
+    <section class="end" aria-labelledby="pide">
+      <i class="end__edge" aria-hidden="true"></i><i class="end__face" aria-hidden="true"></i>
+      <div class="end__ask">
+        <h2 id="pide">¿Lo hacemos realidad?</h2>
+        <p>Cuéntanos qué necesitas y te respondemos por email con los siguientes pasos, sin compromiso.</p>
+        <div class="actions">
+          <a class="btn btn--primary" href={quote}>Pedir presupuesto</a>
+          <a class="btn" href={whatsapp} target="_blank" rel="noopener">WhatsApp</a>
+        </div>
+      </div>
+      <nav class="others" aria-label="Otros servicios">
+        <h2>Otros servicios</h2>
+        <ul>{others.map((p) => <li><a href={`${base}${p.slug}/`}>{p.nav}</a></li>)}</ul>
+      </nav>
+    </section>
+  </main>
+  <footer class="foot">
+    <a class="foot__brand" href={base} aria-label="cLoak Studios, ir a la portada"><img src={`${base}assets/img/logo.webp`} alt="" width="333" height="120" loading="lazy" decoding="async" /></a>
+    <Social />
+    <p>© {new Date().getFullYear()} cLoak Studios · <a href={`${base}aviso-legal/`}>Aviso legal</a> · <a href={`${base}privacidad/`}>Privacidad</a></p>
+  </footer>
+</Base>
+
+<style>
+  .page { background: var(--room); color: var(--space); overflow-x: clip; }
+  h1, h2 { font: var(--title-weight) var(--fs-h2) / 0.95 var(--font-display); font-stretch: var(--title-stretch); text-transform: uppercase; letter-spacing: -0.005em; text-wrap: balance; }
+  .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 2rem; }
+
+  /* ---------- Arriba: el texto en la roca y el ejemplo en la sala ---------- */
+  .top { position: relative; }
+  .top__intro { position: relative; padding: calc(var(--header-h) + 1.5rem) var(--gutter) calc(6rem + 14vw); color: var(--text); }
+  .top .wall { --cut: 0% 77%, 76% 97%, 63% 80%, 100% 90%; position: absolute; inset: 0; }
+  .wall__face { clip-path: polygon(0% 0%, 0% 77%, 76% 97%, 63% 80%, 100% 90%, 100% 0%); }
+  .wall__edge { clip-path: polygon(0% 0%, 0% 79%, 75% 100%, 62% 82%, 100% 92%, 100% 0%); }
+  .top__copy { position: relative; max-width: 36rem; }
+  h1 { font-size: clamp(2.5rem, 12vw, 5rem); }
+  .top__copy p { margin-top: 1.25rem; color: var(--text); font-size: 1.125rem; line-height: 1.4; text-wrap: pretty; }
+
+  .media { padding: 0 var(--gutter) 1rem; }
+  .media__set { position: relative; margin-inline: auto; }
+  .media__main, .media__side { display: block; height: auto; background: #0d0d0d; box-shadow: 0 1.5rem 3rem rgb(5 5 5 / 0.22); }
+  .media figcaption { margin-top: 2rem; text-align: center; font-size: 1rem; }
+  .media figcaption a { color: var(--space); --focus: var(--space); }
+  /* Pantalla de PC, con el móvil o la tarjeta delante */
+  .media--pc .media__set { max-width: 44rem; padding-bottom: 9%; }
+  .media--pc .media__main { width: 100%; border: 0.5rem solid #0d0d0d; border-radius: 0.875rem; }
+  .media--pc .media__side { position: absolute; bottom: 0; right: 3%; }
+  .media--with-ph .media__side { width: 19%; border: 0.25rem solid #0d0d0d; border-radius: 1rem; }
+  .media--with-card .media__side { width: 40%; border-radius: 0.625rem; }
+  /* Móvil, con el soporte de mesa detrás */
+  .media--ph .media__set { display: flex; justify-content: center; align-items: flex-end; max-width: 34rem; }
+  .media--ph .media__main { position: relative; z-index: 1; width: 44%; border: 0.375rem solid #0d0d0d; border-radius: 1.75rem; }
+  .media--ph .media__side { width: 50%; margin-left: -4%; border-radius: 0.5rem; }
+
+  /* ---------- Contenido ---------- */
+  .block { padding: clamp(3.5rem, 8vw, 7rem) var(--gutter) 0; --focus: var(--space); }
+  .block h2 { font-size: clamp(2.25rem, 1.4rem + 3.4vw, 4.5rem); }
+  .block h3 { font: 600 1.25rem / 1.3 var(--font-text); }
+  .block p { color: #4a4949; font-size: 1.0625rem; line-height: 1.55; text-wrap: pretty; }
+  .includes { display: grid; gap: 2rem 3.5rem; margin-top: 2.5rem; }
+  .includes p { margin-top: 0.375rem; max-width: 34em; }
+  .steps { display: grid; gap: 1.75rem 2rem; margin-top: 2.5rem; }
+  .steps h3 { font: var(--title-weight) clamp(2rem, 1.5rem + 1.4vw, 2.75rem) / 1 var(--font-display); font-stretch: var(--title-stretch); text-transform: uppercase; }
+  .steps p { margin-top: 0.5rem; max-width: 26em; }
+  .faq { margin-top: 2rem; border-top: 1px solid #cfccc8; }
+  .faq details { border-bottom: 1px solid #cfccc8; }
+  .faq summary { display: flex; justify-content: space-between; align-items: center; gap: 1.5rem; padding-block: 1.25rem; cursor: pointer; list-style: none; }
+  .faq summary::-webkit-details-marker { display: none; }
+  .faq svg { flex: none; transition: rotate var(--t-content) var(--ease); }
+  .faq details[open] svg { rotate: 180deg; }
+  .faq details p { max-width: 42em; padding-bottom: 1.5rem; }
+
+  /* ---------- Final: la roca vuelve desde abajo ---------- */
+  .end { position: relative; isolation: isolate; display: grid; gap: 4rem; margin-top: clamp(3rem, 7vw, 6rem); padding: calc(6rem + 9vw) var(--gutter) 4rem; color: var(--text); }
+  .end > i { position: absolute; inset: 0; z-index: -1; --h: calc(3rem + 9vw); }
+  .end__face { background: var(--space); clip-path: polygon(0% var(--h), 76% calc(var(--h) * 0.18), 66% calc(var(--h) * 0.68), 100% calc(var(--h) * 0.4), 100% 100%, 0% 100%); }
+  .end__edge { background: linear-gradient(100deg, #5c5956, #44413e 45%, #2b2927); clip-path: polygon(0% calc(var(--h) * 0.9), 77% calc(var(--h) * 0.05), 67.5% calc(var(--h) * 0.54), 100% calc(var(--h) * 0.28), 100% 100%, 0% 100%); }
+  .end__ask p { margin-top: 1.25rem; max-width: 32em; color: var(--text-2); font-size: var(--fs-lead); }
+  .others h2 { font: 600 1.125rem / 1.3 var(--font-text); text-transform: none; letter-spacing: 0; }
+  .others ul { margin-top: 0.75rem; }
+  .others a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--text-2); text-decoration: none; font-size: 1.0625rem; }
+  .others a:hover { color: var(--text); }
+
+  .foot { position: relative; z-index: 1; margin-top: -1px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem 2rem; padding: 1.5rem var(--gutter) 2rem; background: var(--space); color: var(--text-2); font-size: var(--fs-small); }
+  .foot__brand img { width: auto; height: 2.5rem; }
+  .foot p a { color: inherit; }
+
+  @media (min-width: 40rem) {
+    .includes { grid-template-columns: 1fr 1fr; }
+    .steps { grid-template-columns: 1fr 1fr; }
+  }
+  @media (min-width: 64rem) {
+    .steps { grid-template-columns: repeat(4, 1fr); }
+    /* El título a un lado y su contenido al otro */
+    .block--side { display: grid; grid-template-columns: 1fr 2fr; gap: 3rem; }
+    .block--side > :not(h2) { margin-top: 0.5rem; }
+    .end { grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 6rem; }
+    .others { padding-right: 4vw; }
+  }
+
+  /* Pantallas anchas y móviles tumbados: partida por el rayo, como Servicios */
+  @media (min-width: 56rem) and (min-aspect-ratio: 5/4), (min-width: 35rem) and (min-aspect-ratio: 3/2) and (max-height: 30rem) {
+    .top { display: grid; grid-template-columns: 50% 50%; align-items: center; min-height: min(100svh, 60rem); padding-block: calc(var(--header-h) + 1rem) 2.5rem; }
+    .top__intro { position: static; padding: 0 0 0 var(--gutter); }
+    .top .wall { --cut: 69% 0%, 51% 56%, 47.5% 39%, 38% 100%; }
+    .wall__face { clip-path: polygon(0% 0%, 69% 0%, 51% 56%, 47.5% 39%, 38% 100%, 0% 100%); }
+    .wall__edge { clip-path: polygon(0% 0%, 70.5% 0%, 53% 57.5%, 49.5% 41%, 40% 100%, 0% 100%); }
+    .top__copy { max-width: calc(41vw - var(--gutter)); }
+    h1 { font-size: clamp(2rem, min(5.2vw, 11svh), 7rem); }
+    .top__copy p { font-size: clamp(1rem, 1.35vw, 1.5rem); }
+    .media { position: relative; padding: 0 var(--gutter) 0 2.5rem; margin-top: 2rem; }
+    .media--pc .media__set { max-width: 52rem; }
+    .media--ph .media__set { max-width: min(36rem, 72svh); }
+    .media--ph { padding-left: 1rem; }
+  }
+  @media (min-width: 35rem) and (min-aspect-ratio: 3/2) and (max-height: 30rem) {
+    .top__copy p { margin-top: 0.75rem; }
+    .top .actions { margin-top: 1rem; flex-wrap: nowrap; gap: 0.5rem; }
+    .top .btn { min-height: 2.75rem; padding-inline: 1rem; font-size: 0.9375rem; }
+    .media figcaption { margin-top: 0.75rem; }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    @keyframes rise { from { opacity: 0; transform: translateY(0.875rem); } }
+    .top__copy { animation: rise 0.8s var(--ease) both; }
+  }
+</style>
+
+<script>
+  import '../scripts/wall.ts';
+
+  // El vídeo se descarga y se reproduce solo a la vista; con movimiento reducido o ahorro de datos queda la captura.
+  const clip = document.querySelector<HTMLVideoElement>('[data-clip]')!;
+  const saving = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+  if (document.documentElement.classList.contains('motion') && !saving) {
+    new IntersectionObserver(([e]) => (e.isIntersecting ? void clip.play().catch(() => {}) : clip.pause()), { threshold: 0.25 }).observe(clip);
+  }
+</script>

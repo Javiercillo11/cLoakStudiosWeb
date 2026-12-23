@@ -7,14 +7,16 @@ import fontUrl from '@fontsource-variable/archivo/files/archivo-latin-wdth-norma
 interface Props {
   title: string;
   description: string;
+  /** Las páginas de servicio van sin escena 3D ni salto por pantallas. */
+  plain?: boolean;
 }
-const { title, description } = Astro.props;
+const { title, description, plain = false } = Astro.props;
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
 const ogImage = new URL(`${base}og.jpg`, Astro.site).href;
 ---
 <!doctype html>
-<html lang="es">
+<html lang="es" class={plain ? 'doc' : undefined}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -40,20 +42,23 @@ const ogImage = new URL(`${base}og.jpg`, Astro.site).href;
       (function () {
         var d = document.documentElement;
         d.classList.add('js');
-        if (location.hash.length < 2) d.classList.add('on-hero');
+        var plain = d.classList.contains('doc');
+        if (!plain && location.hash.length < 2) d.classList.add('on-hero');
         if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
         d.classList.add('motion');
         // Si el navegador puede ofrecer WebGL se oculta la imagen de respaldo mientras carga el 3D.
-        if (window.WebGLRenderingContext && !(navigator.connection && navigator.connection.saveData)) d.classList.add('gl-pending');
+        if (!plain && window.WebGLRenderingContext && !(navigator.connection && navigator.connection.saveData)) d.classList.add('gl-pending');
       })();
     </script>
   </head>
   <body>
     <a class="skip-link" href="#contenido">Saltar al contenido</a>
-    <canvas class="stage" data-stage aria-hidden="true"></canvas>
+    {!plain && <canvas class="stage" data-stage aria-hidden="true"></canvas>}
     <slot />
-    <script>
-      import '../scripts/app.ts';
-    </script>
+    {!plain && (
+      <script>
+        import '../scripts/app.ts';
+      </script>
+    )}
   </body>
 </html>

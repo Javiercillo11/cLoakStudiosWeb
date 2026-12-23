@@ -23,6 +23,7 @@ Landing de una sola página: Astro (estático) + Three.js + GSAP. El contenido v
 ## Estructura
 
 - `src/pages/index.astro` y `src/components/` — las tres secciones (`Process.astro` y `About.astro` ya no se usan).
+- `src/pages/[slug].astro` y `src/data/services.ts` — una página por servicio (textos en `services.ts`; de ahí salen también el desplegable del menú, los enlaces del pie y el sitemap). Van sin 3D (`plain` en `Base.astro`); «Pedir presupuesto» lleva a `/?servicio=<id>#contacto`, con el servicio ya elegido.
 - `src/styles/` — tokens de marca y estilos base.
 - `src/scripts/` — arranque (`app.ts`), vídeo de la portada (`hero.ts`), salto por pantallas (`snap.ts`), servicios (`carousel.ts`), hilo musical (`sound.ts`), formulario y revelados.
 - `src/three/` — isla 3D: `renderer` (único canvas y bucle), `stage` (escena, luces, entorno, halos), `models` (carga GLB), `devices` (portátil y móvil, y el paso de la portada a su pantalla), `quality` (calidad adaptativa); `materials` y `sketches` solo los usa `/bocetos/`.

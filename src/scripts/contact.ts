@@ -148,3 +148,11 @@ document.addEventListener('click', (e) => {
   select.value = id;
   select.dispatchEvent(new Event('change', { bubbles: true }));
 });
+
+// Lo mismo llegando desde la página de un servicio: /?servicio=carta#contacto
+const asked = new URLSearchParams(location.search).get('servicio');
+const list = document.querySelector<HTMLSelectElement>('#f-servicio');
+if (asked && list && [...list.options].some((o) => o.value === asked)) {
+  list.value = asked;
+  list.dispatchEvent(new Event('change', { bubbles: true }));
+}
