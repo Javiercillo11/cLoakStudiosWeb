@@ -1,0 +1,36 @@
+{
+  "axes": {
+    "units": "1 unidad = ancho del logo / 2 (logo normalizado a 2,0 de ancho)",
+    "up": "+Y",
+    "front": "+Z",
+    "handedness": "right",
+    "from_blender": "(x, y, z) -> (x, z, -y)"
+  },
+  "strikeDirection": "-Y",
+  "parts": {
+    "TOOL_CHISEL": {
+      "bboxMin": [
+        -0.048042,
+        0.0,
+        -0.048042
+      ],
+      "bboxMax": [
+        0.048042,
+        0.62,
+        0.048042
+      ]
+    },
+    "TOOL_HAMMER": {
+      "bboxMin": [
+        -0.038327,
+        0.0,
+        -0.040314
+      ],
+      "bboxMax": [
+        0.038482,
+        0.313466,
+        0.909686
+      ]
+    }
+  }
+}

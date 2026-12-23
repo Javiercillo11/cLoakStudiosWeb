@@ -1,0 +1,54 @@
+:root {
+  /* Marca: negro, blanco y grises neutros; la luz cálida la pone el vídeo.
+     El único color es el del logo. */
+  --space: #050505;
+  --room: #f8f7f5; /* el blanco de la sala */
+  --text: #fafafa;
+  --text-2: #a7a6a6;
+  --text-3: #8b8a8a; /* terciario: 5,7:1 sobre --space */
+  --white: #fff;
+  /* Derivados */
+  --surface: #0b0b0b;
+  --surface-2: #121212;
+  --fill: rgb(255 255 255 / 0.06);
+  --fill-strong: rgb(255 255 255 / 0.12);
+  --line: rgb(255 255 255 / 0.1);
+  --line-strong: rgb(255 255 255 / 0.2);
+  --focus: #fff;
+  --danger: #ff9d94;
+
+  /* Tipografía */
+  /* Archivo: una sola familia. Titulares condensados (62 %), muy pesados y en mayúsculas; el resto, a su ancho normal. */
+  --font-display: 'Archivo Variable', 'Archivo', system-ui, sans-serif;
+  --title-weight: 850;
+  --title-stretch: 62%;
+  --font-text: var(--font-display);
+  --font-mono: var(--font-display);
+
+  --fs-h2: clamp(2.75rem, 1.6rem + 4.6vw, 6rem);
+  --fs-h3: clamp(1.125rem, 1.02rem + 0.45vw, 1.375rem);
+  --fs-lead: clamp(1rem, 0.94rem + 0.3vw, 1.1875rem);
+  --fs-body: 1rem;
+  --fs-small: 0.875rem;
+  --fs-mono: 0.75rem;
+
+  /* Espaciado */
+  --gutter: clamp(1.25rem, 4.45vw, 5.5rem);
+  --section-y: clamp(1.5rem, 5vh, 4rem);
+  --content: 72rem;
+  --header-h: 5.5rem;
+  --radius: 0.875rem;
+  --radius-pill: 999px;
+
+  /* Movimiento */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --t-micro: 160ms;
+  --t-content: 360ms;
+  --t-3d: 900ms;
+
+  color-scheme: dark;
+}
+
+@media (max-width: 47.99rem) {
+  :root { --header-h: 4.75rem; }
+}

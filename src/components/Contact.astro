@@ -1,0 +1,222 @@
+---
+import { WHATSAPP, WHATSAPP_TEXT } from '../site';
+// Sin proveedor de envío todavía: al definir PUBLIC_FORM_ENDPOINT el formulario hace POST (JSON) a esa URL.
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const endpoint = import.meta.env.PUBLIC_FORM_ENDPOINT ?? '';
+const whatsapp = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(WHATSAPP_TEXT)}`;
+const services = [
+  { value: 'web', label: 'Página web para mi negocio' },
+  { value: 'gestion', label: 'App para gestionar mi negocio' },
+  { value: 'carta', label: 'Carta digital con QR' },
+  { value: 'resenas', label: 'Placa NFC para conseguir reseñas' },
+  { value: 'otro', label: 'Otra cosa' },
+];
+---
+<section class="section contact" id="contacto" aria-labelledby="contacto-title">
+  <div class="contact__grid">
+    <div class="contact__intro">
+      <!-- Muro negro roto por el rayo; el lienzo le pone la piedra (scripts/wall.ts). En ancho continúa el de «El proceso» -->
+      <div class="wall" data-wall aria-hidden="true"><i class="wall__edge"></i><i class="wall__face"></i><canvas></canvas></div>
+      <div class="contact__copy" data-wall-copy>
+      <h2 class="h2" id="contacto-title" data-reveal>¿Hacemos realidad <em>tu proyecto?</em></h2>
+      <p class="lead" data-reveal>
+        Cuéntanos qué necesitas y te respondemos por email con los siguientes pasos, sin compromiso.
+      </p>
+      <div class="contact__actions" data-reveal>
+        {(WHATSAPP || import.meta.env.DEV) && (
+          <a class="btn btn--primary" href={whatsapp} target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.030-.967-.273-.099-.471-.148-.670.150-.197.297-.767.966-.940 1.164-.173.199-.347.223-.644.075-.297-.150-1.255-.463-2.390-1.475-.883-.788-1.480-1.761-1.653-2.059-.173-.297-.018-.458.130-.606.134-.133.298-.347.446-.520.149-.174.198-.298.298-.497.099-.198.050-.371-.025-.520-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.500-.669-.510-.173-.008-.371-.010-.570-.010-.198 0-.520.074-.792.372-.272.297-1.040 1.016-1.040 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.200 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.360.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.570-.347m-5.421 7.403h-.004a9.870 9.870 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.860 9.860 0 0 1-1.510-5.260c.001-5.450 4.436-9.884 9.888-9.884 2.640 0 5.122 1.030 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.450-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.050 0C5.495 0 .160 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.890-5.335 11.893-11.893a11.821 11.821 0 0 0-3.480-8.413z" /></svg>
+            WhatsApp
+          </a>
+        )}
+        <a class="btn" href="#portada">Inicio</a>
+      </div>
+      </div>
+    </div>
+
+    <div class="contact__room">
+    <form class="form" data-form data-endpoint={endpoint} novalidate>
+      <div class="field">
+        <label for="f-nombre">Nombre</label>
+        <input id="f-nombre" name="nombre" type="text" autocomplete="name" required maxlength="80" aria-describedby="e-nombre" />
+        <p class="field__error" id="e-nombre" data-error-for="nombre"></p>
+      </div>
+      <div class="field">
+        <label for="f-email">Email</label>
+        <input id="f-email" name="email" type="email" autocomplete="email" inputmode="email" required maxlength="120" aria-describedby="e-email" />
+        <p class="field__error" id="e-email" data-error-for="email"></p>
+      </div>
+      <div class="field">
+        <label for="f-servicio">Servicio</label>
+        <div class="select">
+          <select id="f-servicio" name="servicio" required aria-describedby="e-servicio">
+            <option value="">Elige un servicio</option>
+            {services.map((s) => <option value={s.value}>{s.label}</option>)}
+          </select>
+          <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.500 6 4.500 4.500L12.500 6" /></svg>
+        </div>
+        <p class="field__error" id="e-servicio" data-error-for="servicio"></p>
+      </div>
+      <div class="field">
+        <label for="f-mensaje">Mensaje</label>
+        <textarea id="f-mensaje" name="mensaje" rows="5" required minlength="10" maxlength="2000" aria-describedby="e-mensaje"></textarea>
+        <p class="field__error" id="e-mensaje" data-error-for="mensaje"></p>
+      </div>
+      <!-- Trampa para bots: los usuarios no ven ni alcanzan este campo -->
+      <div class="hp" aria-hidden="true">
+        <label for="f-web">No rellenes este campo</label>
+        <input id="f-web" name="web" type="text" tabindex="-1" autocomplete="off" />
+      </div>
+
+      <button class="btn btn--primary form__submit" type="submit">
+        <span class="form__label">Enviar solicitud</span>
+        <svg class="form__check" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="1" d="m6 12.500 4 4L18 8" /></svg>
+      </button>
+      {!endpoint && <p class="form__note">El envío aún no está conectado: el formulario valida los datos, pero la solicitud no se envía.</p>}
+      <p class="form__status" role="status" aria-live="polite" data-status></p>
+    </form>
+
+    <div class="done" data-done hidden tabindex="-1">
+      <svg viewBox="0 0 48 48" width="48" height="48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="24" cy="24" r="21" /><path d="m15 24.500 6.500 6.500L33.500 18" /></svg>
+      <h3 class="done__title" data-done-title>Solicitud enviada</h3>
+      <p class="done__text" data-done-text>Gracias. Te responderemos por email.</p>
+      <button class="btn" type="button" data-again>Enviar otra solicitud</button>
+    </div>
+    </div>
+  </div>
+</section>
+
+<footer class="footer">
+  <!-- En ancho se apoya en el muro de Contacto, que baja hasta aquí; en vertical, el negro entra con el mismo corte -->
+  <div class="footer__edge" aria-hidden="true"></div>
+  <div class="footer__face" aria-hidden="true"></div>
+  <div class="footer__brand">
+    <img src={`${base}assets/img/logo.webp`} alt="cLoak Studios" width="333" height="120" loading="lazy" decoding="async" />
+    <p>Más clientes para tu negocio.</p>
+  </div>
+  <div class="footer__side">
+    <p class="footer__legal">© {new Date().getFullYear()} cLoak Studios</p>
+  </div>
+</footer>
+
+<style>
+  /* La misma rotura de Servicios: el titular, en el muro; el formulario, en la sala. `--cut`: el rayo, de arriba abajo */
+  .contact { --foot: 9rem; overflow: clip; background: var(--room); }
+  .contact__grid { position: relative; width: 100%; display: grid; gap: 6.5rem; }
+  .contact__intro { position: relative; }
+  .contact__copy { position: relative; }
+  .contact__actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 2rem; }
+
+  .wall {
+    --cut: 0% 97%, 62% 87%, 42% 93.5%, 100% 84%;
+    position: absolute; inset: calc((var(--header-h) + var(--section-y)) * -1) calc(var(--gutter) * -1) -5rem;
+  }
+  .wall__face { clip-path: polygon(0% 0%, 0% 97%, 62% 87%, 42% 93.5%, 100% 84%, 100% 0%); }
+  .wall__edge { clip-path: polygon(0% 0%, 0% 100%, 60% 90%, 40% 96.5%, 100% 87%, 100% 0%); }
+
+  .form, .done { color: var(--space); color-scheme: light; --focus: var(--space); --danger: #b3261e; --quiet: #5c5956; }
+  .contact__room .btn { --btn-line: #8b8884; --btn-fg: var(--space); --cut-bg: var(--space); --cut-fg: var(--text); --cut-line: var(--space); }
+  .contact__room .btn--primary { --btn-bg: var(--space); --btn-fg: var(--white); --btn-line: var(--space); --cut-bg: var(--white); --cut-fg: var(--space); }
+
+  .form { display: grid; gap: clamp(0.9rem, 2.2svh, 1.5rem); }
+  .field { display: grid; gap: 0.125rem; }
+  .field label { font: 500 var(--fs-small) / 1.2 var(--font-text); color: var(--quiet); }
+  .field :is(input, select, textarea) {
+    width: 100%; min-height: 2.875rem; padding: 0.5rem 0;
+    border: 0; border-bottom: 1.5px solid #8b8884; border-radius: 0;
+    background: none; color: var(--space); font-size: 1.1875rem;
+    transition: border-color var(--t-micro) var(--ease), box-shadow var(--t-content) var(--ease);
+  }
+  .field textarea { display: block; resize: none; field-sizing: content; max-height: 9.5rem; line-height: 1.45; }
+  .field :is(input, select, textarea):hover { border-color: var(--space); }
+  .field :is(input, select, textarea):focus-visible { outline: none; border-color: var(--space); box-shadow: 0 1.5px 0 var(--space); }
+  .field :is(input, select, textarea)[aria-invalid='true'] { border-color: var(--danger); }
+  .field [aria-invalid='true']:focus-visible { box-shadow: 0 1.5px 0 var(--danger); }
+  .select { position: relative; }
+  .select select { appearance: none; padding-right: 2rem; }
+  .select svg { position: absolute; right: 0.25rem; top: 50%; translate: 0 -50%; color: var(--quiet); pointer-events: none; }
+  .select select:has(option[value='']:checked) { color: var(--quiet); }
+  .select svg { transition: rotate var(--t-content) var(--ease); }
+  /* La lista, con el estilo de la web. Donde el navegador no lo permite (Safari, Firefox) queda la suya */
+  @supports (appearance: base-select) {
+    .select select, .select select::picker(select) { appearance: base-select; }
+    .select select { display: flex; align-items: center; cursor: pointer; }
+    .select select::picker-icon { display: none; }
+    .select:has(select:open) svg { rotate: 180deg; }
+    .select select::picker(select) {
+      width: anchor-size(width); margin-block: 0.5rem; position-try-order: normal; padding: 0;
+      border: 1.5px solid var(--space); border-radius: 0; background: var(--white); color: var(--space);
+      box-shadow: 0 1.5rem 3rem -1rem rgb(40 34 28 / 0.35);
+      opacity: 0; clip-path: inset(0 0 100% 0);
+      transition: opacity 120ms linear, clip-path 360ms var(--ease), display 360ms allow-discrete, overlay 360ms allow-discrete;
+    }
+    .select select:open::picker(select) { opacity: 1; clip-path: inset(0 -4rem -5rem -4rem); }
+    @starting-style { .select select:open::picker(select) { opacity: 0; clip-path: inset(0 0 100% 0); } }
+    .select option {
+      display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 3.25rem; padding: 0 1.125rem;
+      font: 500 1.0625rem / 1.2 var(--font-text); border-radius: 0; outline: none; cursor: pointer;
+      /* El mismo corte en rayo de los botones */
+      background-image: linear-gradient(112deg, var(--space) 46.5%, transparent 47%), linear-gradient(112deg, var(--space) 42.5%, transparent 43%);
+      background-size: 300% 50.5%, 300% 100%; background-position: 82% 0; background-repeat: no-repeat;
+      transition: background-position 420ms cubic-bezier(0.5, 0, 0.2, 1), color 140ms linear 60ms;
+    }
+    .select option + option { border-top: 1px solid #dedbd7; }
+    .select option:is(:hover, :focus-visible) { background-position: 4% 0; color: var(--white); }
+    .select option[value=''] { display: none; }
+    .select option::checkmark { order: 1; content: ''; width: 0.375rem; height: 0.75rem; margin-right: 0.25rem; border: solid currentColor; border-width: 0 2px 2px 0; rotate: 42deg; }
+  }
+  .field__error { margin-top: 0.25rem; color: var(--danger); font-size: var(--fs-small); line-height: 1.35; }
+  .field__error:empty { display: none; }
+
+  .hp { position: absolute; left: -200vw; width: 1px; height: 1px; overflow: hidden; }
+
+  .form__submit { justify-self: start; margin-top: 0.25rem; }
+  .form__check { position: absolute; left: 50%; top: 50%; translate: -50% -50%; }
+  .form__check path { stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; }
+  /* Enviado: el botón se recoge en un círculo y se dibuja el check */
+  .form__submit.is-ok { width: 3rem !important; padding: 0; opacity: 1; transition: width 380ms var(--ease), padding 380ms var(--ease); }
+  .form__submit.is-ok .form__label { opacity: 0; transition: opacity 120ms linear; }
+  .form__submit.is-ok .form__check path { stroke-dashoffset: 0; opacity: 1; transition: stroke-dashoffset 300ms var(--ease) 240ms, opacity 1ms linear 240ms; }
+  .form__note { font-size: var(--fs-small); line-height: 1.45; color: var(--quiet); }
+  .form__status { font-size: var(--fs-small); color: var(--quiet); }
+  .form__status:empty { display: none; }
+  .form__status[data-kind='error'] { color: var(--danger); }
+
+  .done { display: grid; justify-items: start; gap: 0.875rem; align-content: center; min-height: 22rem; }
+  .done[hidden], .form[hidden] { display: none; }
+  .done__title { font: 500 var(--fs-h3) / 1.2 var(--font-display); }
+  .done__text { color: var(--quiet); max-width: 44ch; }
+  .done:focus-visible { outline-offset: -3px; }
+
+  .footer {
+    position: relative; z-index: 1; isolation: isolate; overflow: clip;
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 1rem 2rem;
+    padding: 6.25rem var(--gutter) 1.5rem;
+    background: var(--room); color: var(--text-2); font-size: var(--fs-small);
+  }
+  .footer__face, .footer__edge { position: absolute; inset: 0; z-index: -1; }
+  .footer__face { background: var(--space); clip-path: polygon(0% 4.5rem, 60% 2.5rem, 43% 4rem, 100% 1.75rem, 100% 100%, 0% 100%); }
+  .footer__edge { background: linear-gradient(100deg, #97938c, #6d6a65 45%, #3c3a37); clip-path: polygon(0% 3.75rem, 63% 1.75rem, 46% 3.25rem, 100% 1rem, 100% 100%, 0% 100%); }
+  .footer__brand img { width: auto; height: 2.5rem; }
+  .footer__brand p { margin-top: 0.5rem; }
+
+  @media (min-width: 56rem) and (min-aspect-ratio: 5/4) {
+    /* Baja menos que en Servicios: abajo enlaza con el rayo del pie */
+    .contact__grid { grid-template-columns: 42% minmax(0, 1fr); align-items: center; gap: 0; position: static; }
+    .contact__intro { position: static; }
+    .contact__room { padding-left: 43%; }
+    /* El muro y la sala siguen por detrás del pie: una sola pieza hasta el final */
+    .contact { overflow: visible; }
+    .contact::before { content: ''; position: absolute; inset: 100% 0 calc(var(--foot) * -1); background: var(--room); }
+    .wall { --cut: 69% 0%, 52% 48.5%, 48.5% 34%, 39% 100%; inset: 0 0 calc(var(--foot) * -1); }
+    .footer { height: 9rem; align-items: center; padding-block: 0; background: none; }
+    .footer :is(.footer__face, .footer__edge) { display: none; }
+    .footer__legal { color: #5c5956; }
+    .wall__face { clip-path: polygon(0% 0%, 69% 0%, 52% 48.5%, 48.5% 34%, 39% 100%, 0% 100%); }
+    .wall__edge { clip-path: polygon(0% 0%, 70% 0%, 54% 50.5%, 50.5% 36.5%, 41% 100%, 0% 100%); }
+  }
+</style>
+
+<script>
+  import '../scripts/contact.ts';
+</script>

@@ -1,0 +1,95 @@
+---
+const steps = [
+  { word: 'Idea', text: 'Hablamos de tu negocio y de lo que necesitas.' },
+  { word: 'Diseño', text: 'Ves cómo quedará antes de construirla.' },
+  { word: 'Desarrollo', text: 'A medida, y vas viendo los avances.' },
+  { word: 'En marcha', text: 'Publicada, funcionando y con nosotros cerca.' },
+];
+---
+<section class="section proc" id="proceso" aria-labelledby="proceso-title">
+  <div class="proc__inner">
+    <div class="proc__intro">
+      <!-- Con 3D el muro es el de Servicios (three/room.ts), que toma este corte; si no, se dibuja aquí -->
+      <div class="wall" data-wall data-wall-room aria-hidden="true"><i class="wall__edge"></i><i class="wall__face"></i><canvas></canvas></div>
+      <div class="proc__copy" data-proc-item>
+        <h2 id="proceso-title">El <span>proceso</span></h2>
+        <p>Tú pones la idea. Nosotros, el resto.</p>
+      </div>
+    </div>
+    <ol class="proc__list" data-proc-item>
+      {steps.map((s, i) => (
+        <li class="step" data-step style={`--i:${i}`}>
+          <h3>{s.word}</h3>
+          <p>{s.text}</p>
+        </li>
+      ))}
+    </ol>
+    <button class="proc__more" type="button" data-next data-proc-item>
+      Scroll para ver más
+      <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v11M3.5 9 8 13.5 12.5 9" /></svg>
+    </button>
+  </div>
+</section>
+
+<style>
+  .proc { padding: 0; background: var(--room); }
+  :global(html.has-room) .proc { background: linear-gradient(transparent 100lvh, var(--room) 100lvh); }
+  :global(html.has-room) .wall { visibility: hidden; }
+
+  .proc__inner { flex: 1; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+  .proc__intro { position: relative; padding: calc(var(--header-h) + 1rem) var(--gutter) 4.5rem; }
+  .wall { --cut: 0% 83%, 58% 95%, 40% 87%, 100% 99%; position: absolute; inset: 0; }
+  .wall__face { clip-path: polygon(0% 0%, 0% 83%, 58% 95%, 40% 87%, 100% 99%, 100% 0%); }
+  .wall__edge { clip-path: polygon(0% 0%, 0% 86%, 58% 98%, 40% 90%, 100% 102%, 100% 0%); }
+  .proc__copy { position: relative; }
+  .proc h2 {
+    font: var(--title-weight) clamp(3.5rem, 19.5vw, 9rem) / 0.86 var(--font-display); font-stretch: var(--title-stretch);
+    letter-spacing: -0.005em; text-transform: uppercase;
+  }
+  .proc__copy p { margin-top: 0.75rem; color: var(--text-2); font-size: var(--fs-lead); line-height: 1.35; }
+
+  .proc__list { display: grid; align-content: space-evenly; gap: 0.5rem; padding: 0.5rem var(--gutter) 3.5rem; color: var(--space); }
+  .step h3 {
+    font: var(--title-weight) clamp(2.125rem, min(11vw, 7svh), 5rem) / 0.9 var(--font-display); font-stretch: var(--title-stretch);
+    letter-spacing: -0.005em; text-transform: uppercase; transition: color 500ms linear;
+  }
+  .step p { margin-top: 0.35rem; color: #5c5956; font-size: 1rem; line-height: 1.35; transition: color 500ms linear, translate 700ms var(--ease); text-wrap: balance; }
+  /* Se van entintando uno tras otro (scripts/process.ts) */
+  .step.is-off h3 { color: #c9c6c2; }
+  .step.is-off p { color: transparent; translate: 0 0.5rem; }
+
+  .proc__more {
+    position: absolute; left: 50%; bottom: 0.5rem; translate: -50% 0;
+    display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding: 0 0.5rem;
+    border: 0; background: none; color: var(--space); --focus: var(--space); font: 500 1rem / 1.2 var(--font-text); white-space: nowrap; cursor: pointer;
+  }
+  :global(html:not(.js)) .proc__more { display: none; }
+  @media (prefers-reduced-motion: no-preference) {
+    @keyframes nudge { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(0.375rem); } }
+    .proc__more svg { animation: nudge 2.4s var(--ease) infinite; }
+  }
+  @media (max-height: 43rem) and (max-width: 55.99rem) { .proc__more { display: none; } .proc__list { padding-bottom: 1rem; } }
+
+  @media (min-width: 56rem) and (min-aspect-ratio: 5/4) {
+    .proc__inner { display: block; }
+    .proc__intro { position: static; padding: 0; }
+    /* Baja abriéndose, al revés que Contacto, y acaba donde empieza el suyo: al pasar se ve una sola roca */
+    .wall { --cut: 31% 0%, 49% 56%, 52.5% 39%, 69% 100%; }
+    .wall__face { clip-path: polygon(0% 0%, 31% 0%, 49% 56%, 52.5% 39%, 69% 100%, 0% 100%); }
+    .wall__edge { clip-path: polygon(0% 0%, 33% 0%, 51% 55%, 54.5% 38%, 71% 100%, 0% 100%); }
+    .proc__copy { position: absolute; left: var(--gutter); bottom: clamp(4.25rem, 9.5svh, 6.5rem); }
+    .proc h2 { font-size: min(14vw, 29svh); line-height: 0.84; }
+    .proc h2 span { display: block; }
+    .proc__copy p { margin-top: 1.25rem; }
+    .proc__more { left: calc(var(--gutter) - 0.5rem); bottom: clamp(0.75rem, 2.5svh, 2rem); translate: none; color: var(--text); --focus: var(--white); }
+    /* Los pasos bajan pegados a la roca */
+    .proc__list { position: absolute; inset: calc(var(--header-h) + 1.5svh) var(--gutter) 3svh 58.5%; padding: 0; }
+    .step { padding-left: calc(var(--i) * var(--i) * 0.55vw + var(--i) * 2.7vw); }
+    .step h3 { font-size: min(5vw, 10svh); }
+    .step p { font-size: var(--fs-lead); }
+  }
+</style>
+
+<script>
+  import '../scripts/process.ts';
+</script>

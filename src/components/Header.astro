@@ -1,0 +1,222 @@
+---
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const links = [
+  { href: '#portada', label: 'Inicio' },
+  { href: '#servicios', label: 'Servicios' },
+  { href: '#proceso', label: 'Proceso' },
+  { href: '#contacto', label: 'Contacto' },
+];
+---
+<header class="header" data-header>
+  <a class="brand" href="#portada" aria-label="cLoak Studios, ir al inicio">
+    <img class="brand__img" src={`${base}assets/img/logo.webp`} alt="" width="333" height="120" decoding="async" />
+  </a>
+
+  <nav class="nav" id="nav" aria-label="Secciones">
+    <ul class="nav__list">
+      {links.map((l) => <li><a class="nav__link" href={l.href}>{l.label}</a></li>)}
+    </ul>
+  </nav>
+
+  <div class="header__actions">
+    <!-- Hilo musical: «Sonido ≈ On», del portfolio (scripts/sound.ts) -->
+    <button class="sound" type="button" aria-pressed="false" aria-label="Sonido ambiente" data-sound>
+      <span class="sound__word" aria-hidden="true">Sonido</span>
+      <svg class="sound__threads" viewBox="0 0 48 18" aria-hidden="true"><path d="M2 9H46" /><path d="M2 9H46" /><path d="M2 9H46" /><path d="M2 9H46" /></svg>
+      <span class="sound__state" aria-hidden="true" data-sound-state>Off</span>
+      <canvas class="sound__rain" aria-hidden="true"></canvas>
+    </button>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav" data-menu>
+      <span class="sr-only">Menú</span>
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+        <path class="menu-btn__a" d="M4 8h16" /><path class="menu-btn__b" d="M4 16h16" />
+      </svg>
+    </button>
+  </div>
+</header>
+
+<style>
+  .header {
+    position: fixed; inset: 0 0 auto 0; z-index: 20;
+    display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+    height: var(--header-h); padding-inline: var(--gutter);
+    transition: background-color var(--t-content) var(--ease);
+  }
+  .header.is-stuck { background: var(--space); }
+  .header:focus-within { transform: none !important; }
+
+  .brand {
+    justify-self: start;
+    position: relative; display: inline-flex; align-items: center;
+    min-height: 2.75rem; border-radius: 0.5rem;
+  }
+  .brand__img { height: 2.5rem; width: auto; transition: opacity var(--t-content) var(--ease); }
+
+  .nav__list { display: flex; gap: clamp(0.5rem, 2vw, 1.7rem); }
+  .nav__link {
+    position: relative; display: inline-flex; align-items: center; min-height: 2.75rem; padding-inline: 0.5rem;
+    color: var(--text-2); font: 400 1.0625rem / 1 var(--font-text); text-decoration: none;
+    transition: color var(--t-micro) var(--ease);
+  }
+  .nav__link:hover, .nav__link[aria-current='true'] { color: var(--text); }
+
+  .header__actions { grid-column: -2; justify-self: end; display: flex; align-items: center; gap: 0.5rem; }
+
+  /* Encendido: hilos que se trenzan y luz cálida que sube desde el borde y se derrama por debajo. Apagado: un hilo plano */
+  .sound {
+    --glow: 255, 226, 194;
+    position: relative; display: inline-flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; padding: 0 1.25rem;
+    /* Siempre al revés que lo que tiene detrás: blanco sobre negro y, sobre la sala, negro (más abajo) */
+    border: 1px solid var(--white); border-radius: var(--radius-pill);
+    background-color: var(--white); color: var(--space); --on: #8a5524;
+    --cut-bg: var(--space); --cut-fg: var(--text); --cut-line: rgb(255 255 255 / 0.5);
+    isolation: isolate; cursor: pointer;
+    font: 500 0.6875rem / 1 var(--font-text); letter-spacing: 0.2em; text-transform: uppercase;
+  }
+  .sound::before {
+    content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+    background: radial-gradient(70% 90% at 50% 130%, rgba(var(--glow), 0.5), rgba(var(--glow), 0.1) 55%, transparent 75%);
+    opacity: 0; transition: opacity 800ms ease;
+  }
+  .sound::after {
+    content: ''; position: absolute; left: 14%; right: 14%; top: calc(100% + 1px); height: 1.375rem; pointer-events: none;
+    background: radial-gradient(50% 70% at 50% 0, rgba(var(--glow), 0.3), transparent 72%);
+    opacity: 0; transition: opacity 800ms ease;
+  }
+  .sound__rain { position: absolute; left: 8%; top: calc(100% + 1px); width: 84%; height: 40px; pointer-events: none; }
+  .sound[aria-pressed='true']::before, .sound[aria-pressed='true']::after { opacity: 1; }
+  .sound__threads { width: 3rem; height: 1.125rem; overflow: visible; }
+  .sound__threads path { fill: none; stroke: currentColor; stroke-width: 1.1; stroke-linecap: round; }
+  .sound__threads path:nth-child(2) { opacity: 0.75; }
+  .sound__threads path:nth-child(3) { opacity: 0.55; }
+  .sound__threads path:nth-child(4) { opacity: 0.4; }
+  .sound__state { min-width: 3ch; text-align: left; }
+  .sound[aria-pressed='true'] .sound__state { color: var(--on); }
+  @media (hover: hover) {
+    .sound[aria-pressed]:hover { color: var(--cut-fg); border-color: var(--cut-line); }
+    .sound[aria-pressed]:hover .sound__state { color: inherit; }
+  }
+  :global(html:not(.js)) .sound { display: none; }
+
+  .menu-btn {
+    display: none; place-items: center; width: 3.25rem; height: 2.75rem;
+    border: 1px solid var(--line-strong); border-radius: var(--radius-pill); background-color: var(--fill); cursor: pointer;
+  }
+  .menu-btn path { transition: transform var(--t-content) var(--ease); transform-origin: 12px 12px; }
+  .menu-btn[aria-expanded='true'] .menu-btn__a { transform: translateY(4px) rotate(45deg); }
+  .menu-btn[aria-expanded='true'] .menu-btn__b { transform: translateY(-4px) rotate(-45deg); }
+
+  /* Mientras el vídeo se aleja, la cabecera flota sobre él */
+  :global(html:is(.bridge, .sealing, .has-room.on-light)) .header.is-stuck { background: transparent; }
+
+  @media (max-width: 47.99rem) {
+    .header { grid-template-columns: 1fr auto; }
+    .menu-btn { display: grid; }
+    /* En móvil, solo los hilos */
+    .sound { padding: 0 0.875rem; }
+    .sound__word, .sound__state { display: none; }
+    .sound__threads { width: 2.375rem; }
+    /* Sin JS el menú se muestra siempre como fila bajo la cabecera */
+    .nav {
+      position: absolute; inset: var(--header-h) 0 auto 0;
+      background: var(--space);
+    }
+    .nav__list { flex-direction: column; gap: 0; padding: 0.5rem var(--gutter) 1rem; }
+    .nav__link { width: 100%; min-height: 3.25rem; font-size: 1.0625rem; padding-inline: 0; }
+    :global(html.js) .nav { visibility: hidden; opacity: 0; transform: translateY(-0.5rem);
+      transition: opacity var(--t-content) var(--ease), transform var(--t-content) var(--ease), visibility 0s linear var(--t-content); }
+    :global(html.js) .nav.is-open { visibility: visible; opacity: 1; transform: none; transition-delay: 0s; }
+    :global(html:not(.js)) .menu-btn { display: none; }
+  }
+
+  /* Con cuatro enlaces, el menú tiene que caber entre los dos cortes del muro */
+  @media (min-width: 48rem) and (max-width: 71.99rem) {
+    .nav__list { gap: 0.5rem; }
+    .nav__link { padding-inline: 0.25rem; font-size: 0.9375rem; }
+  }
+
+  /* Sobre el lado blanco de Servicios: cabecera transparente y el sonido, sobre negro liso */
+  @media (min-width: 56rem) and (min-aspect-ratio: 5/4) {
+    :global(html.on-light) .header.is-stuck { background: transparent; }
+    :global(html.on-light) .sound { background-color: var(--space); border-color: var(--space); color: var(--text); --on: rgb(var(--glow)); --cut-bg: var(--white); --cut-fg: var(--space); --cut-line: var(--space); --focus: var(--space); }
+    /* Con la composición invertida la diagonal deja el menú sobre el blanco */
+    :global(html.svc-flip.nav-dark) .nav__link { color: #6a6968; --focus: var(--space); }
+    :global(html.svc-flip.nav-dark) .nav__link:is(:hover, [aria-current='true']) { color: var(--space); }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    @keyframes rise { from { opacity: 0; transform: translateY(0.875rem); } }
+    .brand, .nav__list, .header__actions { animation: rise 0.8s var(--ease) backwards; }
+  }
+</style>
+
+<script>
+  import '../scripts/sound.ts';
+  import { split } from '../scripts/split';
+
+  const header = document.querySelector<HTMLElement>('[data-header]')!;
+  const btn = header.querySelector<HTMLButtonElement>('[data-menu]')!;
+  const nav = header.querySelector<HTMLElement>('#nav')!;
+
+  const setOpen = (open: boolean) => {
+    btn.setAttribute('aria-expanded', String(open));
+    nav.classList.toggle('is-open', open);
+    // La escena 3D va por encima de la página: así sabe que no debe tapar el menú.
+    document.documentElement.classList.toggle('menu-open', open);
+  };
+  btn.addEventListener('click', () => setOpen(btn.getAttribute('aria-expanded') !== 'true'));
+  nav.addEventListener('click', (e) => {
+    if ((e.target as HTMLElement).closest('a')) setOpen(false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && btn.getAttribute('aria-expanded') === 'true') {
+      setOpen(false);
+      btn.focus();
+    }
+  });
+
+  // Fondo de cabecera al abandonar la parte alta de la página.
+  const sentinel = document.createElement('div');
+  sentinel.style.cssText = 'position:absolute;top:0;left:0;width:1px;height:24px;pointer-events:none';
+  document.body.prepend(sentinel);
+  new IntersectionObserver(([e]) => header.classList.toggle('is-stuck', !e.isIntersecting)).observe(sentinel);
+
+  // Qué tiene detrás la cabecera. En los pasos con 3D lo decide three/devices.ts, según por dónde va el blanco.
+  const root = document.documentElement;
+  const contact = document.getElementById('contacto')!;
+  const under = (id: string) => {
+    const box = document.getElementById(id)?.getBoundingClientRect();
+    const mid = header.offsetHeight / 2;
+    return !!box && box.top <= mid && box.bottom > mid;
+  };
+  const check = () => {
+    if (root.matches('.bridge, .sealing')) return;
+    const [services, room] = [under('servicios'), under('proceso')];
+    // El proceso abre como el último servicio, con el menú sobre blanco; al irse, la roca se ensancha y lo alcanza.
+    root.classList.toggle('nav-dark', services || (room && contact.getBoundingClientRect().top > innerHeight * 0.42));
+    // En Contacto, en ancho, el botón de sonido cae en la sala.
+    root.classList.toggle('on-light', services || room || (split.matches && under('contacto')));
+    // Hacia el pie la cabecera, que ahí es transparente, sube con la página: no se monta sobre el titular.
+    const past = split.matches ? Math.min(header.offsetHeight + 40, Math.max(0, -contact.getBoundingClientRect().top)) : 0;
+    header.style.transform = past > 1 ? `translateY(${-past}px)` : '';
+  };
+  addEventListener('scroll', check, { passive: true });
+  addEventListener('resize', check);
+  document.addEventListener('bridge:end', check);
+  check();
+
+  // Sección activa en la navegación.
+  const links = [...nav.querySelectorAll<HTMLAnchorElement>('a')];
+  const byId = new Map(links.map((a) => [a.hash.slice(1), a]));
+  const spy = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        links.forEach((a) => a.removeAttribute('aria-current'));
+        byId.get(e.target.id)?.setAttribute('aria-current', 'true');
+      }
+    },
+    { rootMargin: '-45% 0px -50% 0px' },
+  );
+  document.querySelectorAll<HTMLElement>('main > section[id]').forEach((s) => spy.observe(s));
+</script>

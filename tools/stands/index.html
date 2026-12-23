@@ -1,0 +1,62 @@
+<!doctype html>
+<!-- Diseño de los soportes de mesa con QR y NFC (12 × 14 cm). Se pasa a WebP con tools/stands.mjs. -->
+<html lang="es">
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: A; src: url(../../node_modules/@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2); font-weight: 100 900; font-stretch: 62% 125%; }
+  * { margin: 0; box-sizing: border-box; }
+  body { width: 960px; height: 1120px; background: #101010; color: #fff; font-family: A, sans-serif; }
+  .card { --bg: #101010; background: var(--bg); display: none; position: absolute; inset: 0; padding: 62px 0 0; flex-direction: column; align-items: center; }
+  .card:target { display: flex; }
+  svg { display: block; }
+  .nfc { width: 128px; margin-bottom: 26px; }
+  .logo { height: 300px; }
+  .stars { display: flex; gap: 14px; margin-top: 30px; }
+  .stars svg { width: 70px; }
+  h1 { margin-top: 26px; font-size: 88px; font-weight: 760; letter-spacing: -0.01em; line-height: 1.05; }
+  .row { display: flex; align-items: center; gap: 64px; margin-top: 34px; }
+  .row img { width: 262px; border-radius: 18px; }
+  .hand { height: 220px; }
+  p { margin-top: 28px; font-size: 45px; font-weight: 480; color: #e9e9e9; }
+  .band { position: absolute; left: 0; right: 0; bottom: 0; height: 16px; }
+  /* Sobre blanco la letra oscura adelgaza: va más gruesa */
+  #resenas { --bg: #fff; color: #0b0b0b; }
+  #resenas h1 { font-weight: 880; }
+  #resenas p { color: #0b0b0b; font-weight: 640; }
+  #carta { --gold: #f4b63f; }
+  #carta h1 { margin-top: 44px; }
+  #carta .logo { height: 330px; margin-top: 6px; }
+</style>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="waves" viewBox="0 0 128 88"><g fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round"><path d="M8 28Q64-14 120 28"/><path d="M26 46Q64 18 102 46"/><path d="M43 63Q64 48 85 63"/><path d="M58 80Q64 76 70 80"/></g></symbol>
+  <symbol id="star" viewBox="0 0 24 24"><path fill="currentColor" d="m12 1.6 3.1 6.9 7.5.8-5.6 5 1.6 7.4L12 17.9l-6.6 3.8L7 14.300l-5.6-5 7.500-.8z"/></symbol>
+  <symbol id="hand" viewBox="0 0 190 220"><g fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="34" y="8" width="92" height="172" rx="15"/><path d="M50 32h60v116H50zM68 20h24"/>
+    <path d="M34 58H22a11 11 0 0 0 0 22h12M34 84H20a11 11 0 0 0 0 22h14M34 110H22a11 11 0 0 0 0 22h12M34 136h-8a10 10 0 0 0 0 20h8"/>
+    <path fill="var(--bg)" d="M182 206c-3-34-10-62-26-84-8-11-19-18-30-22l-34-9a13 13 0 0 0-6 25l31 11c2 18 6 35 17 51l6 12"/></g></symbol>
+</svg>
+
+<section class="card" id="resenas">
+  <svg class="nfc" viewBox="0 0 128 88"><use href="#waves"/></svg>
+  <svg class="logo" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.540 0 6.710 1.220 9.210 3.600l6.850-6.850C35.900 2.380 30.470 0 24 0 14.620 0 6.510 5.380 2.560 13.220l7.980 6.190C12.430 13.720 17.740 9.500 24 9.500z"/><path fill="#4285F4" d="M46.980 24.550c0-1.570-.150-3.090-.380-4.550H24v9.020h12.940c-.580 2.960-2.260 5.480-4.780 7.180l7.730 6c4.510-4.180 7.090-10.360 7.090-17.650z"/><path fill="#FBBC05" d="M10.530 28.590c-.480-1.450-.760-2.990-.760-4.590s.270-3.140.760-4.590l-7.980-6.190C.920 16.460 0 20.120 0 24c0 3.880.920 7.540 2.560 10.780l7.970-6.190z"/><path fill="#34A853" d="M24 48c6.480 0 11.930-2.130 15.890-5.810l-7.730-6c-2.150 1.450-4.920 2.300-8.160 2.300-6.260 0-11.570-4.220-13.470-9.910l-7.980 6.190C6.510 42.620 14.620 48 24 48z"/></svg>
+  <div class="stars" style="color:#f9ab00"><svg viewBox="0 0 24 24"><use href="#star"/></svg><svg viewBox="0 0 24 24"><use href="#star"/></svg><svg viewBox="0 0 24 24"><use href="#star"/></svg><svg viewBox="0 0 24 24"><use href="#star"/></svg><svg viewBox="0 0 24 24"><use href="#star"/></svg></div>
+  <h1>Déjanos tu reseña</h1>
+  <div class="row"><img src="qr-resenas.svg" alt=""><svg class="hand" viewBox="0 0 190 220"><use href="#hand"/></svg></div>
+  <p>Acerca el teléfono o escanea</p>
+  <div class="band" style="background:linear-gradient(90deg,#EA4335 25%,#FBBC05 0 50%,#34A853 0 75%,#4285F4 0)"></div>
+</section>
+
+<section class="card" id="carta">
+  <svg class="nfc" viewBox="0 0 128 88"><use href="#waves"/></svg>
+  <!-- Plato con cubiertos -->
+  <svg class="logo" viewBox="0 0 330 330" fill="none" stroke="var(--gold)" stroke-width="13" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="165" cy="165" r="80"/><circle cx="165" cy="165" r="49" stroke-width="8"/>
+    <path d="M14 62v62c0 18 11 28 21 28s21-10 21-28V62M35 62v206"/>
+    <path fill="var(--gold)" d="M294 268V62c-22 14-32 44-32 74 0 20 12 30 32 32"/>
+  </svg>
+  <h1>Mira nuestra carta</h1>
+  <div class="row"><img src="qr-carta.svg" alt=""><svg class="hand" viewBox="0 0 190 220"><use href="#hand"/></svg></div>
+  <p>Escanea o acerca el teléfono</p>
+  <div class="band" style="background:var(--gold)"></div>
+</section>
+</html>

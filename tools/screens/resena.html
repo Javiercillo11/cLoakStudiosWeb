@@ -1,0 +1,102 @@
+<!doctype html>
+<!-- Lo que ve el cliente al acercar el móvil a la placa NFC. `frame(t)` pinta el segundo `t`; lo graba tools/review-video.mjs. -->
+<html lang="es">
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: J; src: url(../../node_modules/@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2); font-weight: 200 800; }
+  @font-face { font-family: I; src: url(../../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2); font-weight: 100 900; }
+  * { box-sizing: border-box; margin: 0; }
+  body { position: relative; width: 540px; height: 1176px; overflow: hidden; font: 400 20px/1.45 I, sans-serif; background: #1d1633; }
+  h1, b { font-family: J, sans-serif; letter-spacing: -0.02em; }
+  .abs { position: absolute; left: 0; right: 0; }
+  .status { z-index: 9; top: 24px; display: flex; justify-content: space-between; padding: 0 44px; font: 600 20px/1 I; color: var(--st, #fff); }
+
+  #lock { inset: 0; color: #fff; text-align: center; background: radial-gradient(90% 55% at 50% 100%, #7a5cff 0, transparent 75%), linear-gradient(#17112b, #3b2a8c); }
+  #lock time { display: block; margin-top: 170px; font: 600 128px/1 J; letter-spacing: -0.05em; }
+  #lock small { font-size: 25px; opacity: 0.8; }
+  #nfc { top: 560px; height: 420px; }
+  #nfc i { position: absolute; left: 50%; top: 50%; width: 380px; height: 380px; margin: -190px; border-radius: 50%; border: 4px solid #fff; }
+  #nfc svg { position: absolute; left: 50%; top: 50%; width: 130px; translate: -50% -50%; }
+  #nfc p { position: absolute; left: 0; right: 0; bottom: -50px; font-size: 25px; font-weight: 500; }
+  #push { z-index: 5; top: 96px; margin: 0 22px; padding: 22px; display: flex; gap: 18px; align-items: center; border-radius: 34px; background: #fffffff2; color: #1d1633; text-align: left; box-shadow: 0 18px 50px #0006; }
+  #push b { display: block; font-size: 23px; } #push div span { font-size: 20px; color: #5d557a; line-height: 1.3; }
+  .logo { flex: none; display: grid; place-items: center; background: #3b2a8c; color: #fff; font: 800 34px J; width: 74px; height: 74px; border-radius: 22px; }
+
+  #page { inset: 0; background: #f4f1ff; color: #1d1633; text-align: center; overflow: hidden; }
+  #page .logo { width: 116px; height: 116px; margin: 104px auto 24px; border-radius: 34px; font-size: 52px; }
+  h1 { font-size: 44px; font-weight: 800; line-height: 1.08; padding: 0 34px; }
+  .stars { display: flex; justify-content: center; gap: 8px; margin: 38px 0 34px; }
+  .stars svg { width: 80px; height: 80px; }
+  .box { margin: 0 30px; padding: 24px; height: 190px; border-radius: 26px; border: 3px solid transparent; background: #fff; text-align: left; font-size: 23px; color: #2b2348; }
+  .box em { font-style: normal; color: #a49dbb; }
+  .cta { display: block; margin: 28px 30px 0; padding: 25px; border-radius: 99px; background: #3b2a8c; color: #fff; font-weight: 600; font-size: 24px; }
+  #thanks { inset: 0; display: grid; place-content: center; justify-items: center; gap: 26px; background: #3b2a8c; color: #fff; text-align: center; }
+  #thanks svg { width: 190px; } #thanks p { font-size: 25px; opacity: 0.85; }
+  .tag { z-index: 9; bottom: 28px; text-align: center; } .tag span { font: 600 12px/1 I; letter-spacing: 0.08em; text-transform: uppercase; padding: 8px 12px; border-radius: 99px; background: #111c; color: #fff; }
+  #touch { position: absolute; z-index: 8; width: 76px; height: 76px; margin: -38px; border-radius: 50%; background: #3b2a8c55; border: 3px solid #fffc; }
+</style>
+<div class="abs status"><span>9:41</span><span>5G</span></div>
+<div class="abs" id="lock">
+  <time>9:41</time><small>martes, 22 de diciembre</small>
+  <div class="abs" id="nfc"><i></i><i></i><i></i>
+    <svg viewBox="0 0 128 88" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round"><path d="M8 28Q64-14 120 28"/><path d="M26 46Q64 18 102 46"/><path d="M43 63Q64 48 85 63"/><path d="M58 80Q64 76 70 80"/></svg>
+    <p>Placa NFC detectada</p></div>
+</div>
+<div class="abs" id="push"><span class="logo">L</span><div><b>Café Lumen</b><span>Toca para dejar tu reseña</span></div></div>
+<div class="abs" id="page">
+  <div class="logo">L</div>
+  <h1>¿Qué tal tu visita a Café Lumen?</h1>
+  <div class="stars"></div>
+  <div class="box"></div>
+  <span class="cta">Publicar mi reseña</span>
+</div>
+<div class="abs" id="thanks">
+  <svg viewBox="0 0 48 48" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="24" r="21"/><path id="tick" pathLength="1" stroke-dasharray="1" d="m15 24.500 6.500 6.500L33.500 18"/></svg>
+  <h1>¡Gracias por tu reseña!</h1><p>Ya está publicada</p>
+</div>
+<div class="abs tag"><span>Proyecto de ejemplo</span></div>
+<div id="touch"></div>
+<script>
+  const $ = (s) => document.querySelector(s);
+  const TEXT = 'El café, buenísimo, y el trato aún mejor. ¡Volveremos!';
+  const DURATION = 10.4;
+  $('.stars').innerHTML = '<svg viewBox="0 0 24 24"><path d="m12 2 3 6.600 7 .800-5.200 4.800 1.500 7L12 17.600 5.700 21.200l1.500-7L2 9.400l7-.800z"/></svg>'.repeat(5);
+  const stars = [...document.querySelectorAll('.stars svg')];
+  const waves = [...document.querySelectorAll('#nfc i')];
+  const ramp = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a)));
+  const out = (x) => 1 - (1 - x) ** 4;
+  const pop = (x) => (x <= 0 || x >= 1 ? x : 1 + 2.7 * (x - 1) ** 3 + 1.7 * (x - 1) ** 2);
+  // Pulsaciones: segundo, x, y.
+  const TAPS = [[2.5, 270, 155], [4.0, 446, 420], [4.95, 270, 640], [7.75, 270, 750]];
+  function frame(t) {
+    // Ondas NFC desde el primer fotograma; el aviso baja y, al tocarlo, se abre la página.
+    waves.forEach((w, i) => {
+      const k = (t * 0.75 + i / 3) % 1;
+      w.style.transform = `scale(${0.3 + 0.8 * k})`;
+      w.style.opacity = 0.75 * Math.sin(Math.PI * k);
+    });
+    const push = out(ramp(t, 0.9, 1.5));
+    const open = out(ramp(t, 2.65, 3.25));
+    $('#push').style.transform = `translateY(${(push - 1) * 260}px) scale(${1 - 0.04 * ramp(t, 2.5, 2.6)})`;
+    $('#push').style.opacity = 1 - ramp(t, 2.65, 2.85);
+    $('#page').style.transform = `translateY(${(1 - open) * 1176}px)`;
+    stars.forEach((s, i) => {
+      const k = ramp(t, 4.05 + i * 0.09, 4.35 + i * 0.09);
+      s.style.fill = k > 0 ? '#f5b301' : '#d9d3ea';
+      s.style.transform = `scale(${k > 0 ? 0.6 + 0.4 * pop(k) : 1})`;
+    });
+    const n = Math.round(TEXT.length * ramp(t, 5.15, 7.4));
+    const typing = t > 4.95 && t < 7.75;
+    $('.box').innerHTML = n || typing ? TEXT.slice(0, n) + (typing && t % 0.8 < 0.5 ? '|' : '') : '<em>Cuéntanos tu experiencia…</em>';
+    $('.box').style.borderColor = typing ? '#7a5cff' : 'transparent';
+    $('.cta').style.transform = `scale(${1 - 0.05 * Math.sin(Math.PI * ramp(t, 7.7, 8))})`;
+    const done = out(ramp(t, 8, 8.6));
+    $('#thanks').style.clipPath = `circle(${done * 1200}px at 270px 750px)`;
+    $('#tick').style.strokeDashoffset = 1 - out(ramp(t, 8.4, 8.9));
+    document.body.style.setProperty('--st', open > 0.95 && done < 0.5 ? '#1d1633' : '#fff');
+    const tap = TAPS.find(([a]) => t > a - 0.22 && t < a + 0.3);
+    Object.assign($('#touch').style, tap ? { left: `${tap[1]}px`, top: `${tap[2]}px`, opacity: Math.sin(Math.PI * ramp(t, tap[0] - 0.22, tap[0] + 0.3)), scale: 1.25 - 0.35 * ramp(t, tap[0] - 0.22, tap[0]) } : { opacity: 0 });
+  }
+  frame(+new URLSearchParams(location.search).get('t') || 0);
+</script>
+</html>

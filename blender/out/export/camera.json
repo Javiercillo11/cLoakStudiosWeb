@@ -1,0 +1,37 @@
+{
+  "axes": {
+    "units": "1 unidad = ancho del logo / 2 (logo normalizado a 2,0 de ancho)",
+    "up": "+Y",
+    "front": "+Z",
+    "handedness": "right",
+    "from_blender": "(x, y, z) -> (x, z, -y)"
+  },
+  "name": "Camara_Frontal",
+  "type": "orthographic",
+  "position": [
+    0.0,
+    -0.0,
+    6.355461
+  ],
+  "forward": [
+    0.0,
+    0.0,
+    -1.0
+  ],
+  "up": [
+    0.0,
+    1.0,
+    -0.0
+  ],
+  "target": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "orthoScale": 2.24,
+  "orthoScaleAxis": "horizontal (sensor_fit AUTO con aspecto apaisado)",
+  "referenceAspect": 1.777778,
+  "near": 0.062293,
+  "far": 62.293175,
+  "note": "Encuadre de referencia: 2,24 unidades de ancho visibles a 16:9."
+}

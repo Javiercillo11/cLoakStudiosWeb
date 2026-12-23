@@ -1,0 +1,114 @@
+---
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const v = (f: string) => `${base}assets/video/${f}`;
+// Mismo corte que `wantsPhone` en scripts/portrait.ts: en vertical la imagen acaba en el móvil 3D.
+const tall = '(max-aspect-ratio: 2/3)';
+---
+<section class="hero" id="portada" aria-labelledby="hero-title">
+  <!-- Al pasar a Servicios el vídeo se aleja y resulta estar en la pantalla del dispositivo 3D (three/devices.ts) -->
+  <div class="hero__media" data-hero-media aria-hidden="true">
+    <picture>
+      <source media={tall} srcset={v('hero-vertical.webp')} />
+      <img class="hero__fill" data-hero-poster src={v('hero.webp')} alt="" fetchpriority="high" />
+    </picture>
+    <video class="hero__fill" data-hero-video loop muted playsinline preload="none" tabindex="-1">
+      <source media={tall} src={v('hero-vertical.mp4')} type="video/mp4" />
+      <source src={v('hero.mp4')} type="video/mp4" />
+    </video>
+  </div>
+  <!-- Todo el contenido se retira a la vez al bajar -->
+  <div class="hero__copy" data-hero-copy>
+    <h1 class="hero__heading" id="hero-title"><span>Más clientes</span> <span>para tu negocio</span></h1>
+    <p class="hero__sub"><span>Webs, apps de gestión, cartas con QR y reseñas.</span> <span>Hechas a tu medida y con trato directo.</span></p>
+    <div class="hero__actions">
+      <a class="btn btn--primary" href="#contacto">Pide tu proyecto</a>
+      <a class="hero__ghost" href="#servicios">Ver servicios</a>
+    </div>
+    <a class="hero__scroll" href="#servicios">
+      Scroll para ver más
+      <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v14M4.500 11.500 10 17l5.500-5.500" /></svg>
+    </a>
+  </div>
+</section>
+
+<style>
+  .hero {
+    position: relative; overflow: hidden; isolation: isolate;
+    display: flex; min-height: 100svh;
+    padding: max(calc(var(--header-h) + 1rem), 21.8svh) var(--gutter) clamp(1rem, 2.6svh, 2rem);
+  }
+  .hero__media { position: absolute; inset: 0; z-index: -1; }
+  .hero__fill { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; }
+  video.hero__fill { opacity: 0; }
+  video.hero__fill:global(.is-on) { opacity: 1; }
+  /* Mientras dura el paso a Servicios la imagen la dibuja la escena 3D */
+  :global(html.bridge) .hero__media { opacity: 0; }
+
+  .hero__copy { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
+  .hero__heading {
+    font: var(--title-weight) clamp(3rem, min(10svh, 9vw), 9rem) / 0.88 var(--font-display); font-stretch: var(--title-stretch); text-transform: uppercase;
+    letter-spacing: -0.005em;
+  }
+  .hero__heading span { display: block; }
+  .hero__sub {
+    margin-top: 1.5em;
+    /* Hasta el borde de la puerta en su momento más ancho */
+    max-width: calc(min(50vw - 12svh, 43vw) - var(--gutter) - 1.5rem);
+    color: var(--text); font-weight: 500; font-size: clamp(1.0625rem, 2.1svh, 1.625rem); line-height: 1.3; text-wrap: pretty;
+  }
+  .hero__sub span { display: block; }
+  .hero__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 2.5rem; margin-top: clamp(1.25rem, 3svh, 2rem); }
+  .hero__ghost {
+    display: inline-flex; align-items: center; min-height: 2.75rem;
+    color: var(--text); font-weight: 500; font-size: 1.0625rem; text-decoration: none; text-underline-offset: 0.35em;
+  }
+  .hero__ghost:hover { text-decoration: underline; text-decoration-thickness: 1px; }
+
+  .hero__scroll {
+    align-self: center; margin-top: auto; padding: 0.5rem 1rem;
+    display: grid; justify-items: center; gap: 0.625rem;
+    color: var(--text); font-weight: 500; font-size: 1rem; line-height: 1.2; text-decoration: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    @keyframes rise { from { opacity: 0; transform: translateY(0.875rem); } }
+    @keyframes fade { from { opacity: 0; } }
+    .hero__heading { animation: rise 0.9s var(--ease) 0.06s both; }
+    .hero__sub { animation: rise 0.9s var(--ease) 0.14s both; }
+    .hero__actions { animation: rise 0.9s var(--ease) 0.22s both; }
+    @keyframes nudge { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(0.375rem); } }
+    .hero__scroll { animation: fade 1.1s ease 0.34s both; }
+    .hero__scroll svg { animation: nudge 2.4s var(--ease) 1.5s infinite; }
+  }
+
+  /* Pantallas menos anchas: la puerta se aparta a la derecha para dejar sitio al texto */
+  @media (max-aspect-ratio: 3/2) and (min-aspect-ratio: 2/3) {
+    .hero__fill { object-position: 30% 50%; }
+    .hero__heading { font-size: clamp(2.75rem, min(10svh, 5.6vw), 9rem); }
+    .hero__sub { max-width: 21em; }
+    .hero__sub span { display: inline; }
+  }
+  /* Móvil en vertical: texto arriba y la puerta debajo */
+  @media (max-aspect-ratio: 2/3) {
+    .hero { padding-top: calc(var(--header-h) + 1.5svh); }
+    .hero__fill { object-position: 50% 25%; }
+    .hero__heading { font-size: clamp(3rem, 15vw, 6rem); }
+    .hero__sub { margin-top: 0.875rem; max-width: 22em; }
+    .hero__sub span { display: inline; }
+    .hero__actions { margin-top: 1.125rem; column-gap: 1.5rem; }
+  }
+  /* Móvil bajo: la puerta llega hasta el borde inferior */
+  @media (max-aspect-ratio: 2/3) and (max-height: 44rem) {
+    .hero__fill { object-position: 50% 8%; }
+    .hero__scroll { display: none; }
+  }
+  /* Sin alto suficiente chocaría con el texto */
+  @media (max-height: 36rem) {
+    .hero__scroll { display: none; }
+    .hero__actions { column-gap: 1.25rem; }
+  }
+</style>
+
+<script>
+  import '../scripts/hero.ts';
+</script>

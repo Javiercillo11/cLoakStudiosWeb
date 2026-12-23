@@ -1,0 +1,341 @@
+---
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const services = [
+  {
+    id: 'web',
+    title: 'Páginas web',
+    text: 'Tu web en 3D: da un salto de calidad a tu negocio.',
+    points: ['Diseño a tu medida', 'Igual de bien en el móvil que en el PC', 'Con reservas, carta o formulario, si los necesitas'],
+    screens: { pc: 'gym-pc', ph: 'gym-ph' },
+    // Maqueta real: se reproduce en la pantalla y al pulsar el dispositivo se abre.
+    href: 'https://cloakstudiosapp.github.io/MaquietaGym/',
+    site: 'Strong Gym',
+    clips: true,
+  },
+  {
+    id: 'gestion',
+    title: 'Tu negocio en una app',
+    text: 'Deja el papel y el Excel: lleva todo tu negocio desde un solo sitio.',
+    points: ['Módulos de proveedores, facturas, empleados…', 'Hecha a la medida de cómo trabajas', 'Encuentra cualquier dato en segundos', 'Todo digital, desde el móvil o el PC'],
+    screens: { pc: 'app-pc', ph: 'app-ph' },
+    clips: true,
+  },
+  {
+    id: 'carta',
+    title: 'Carta digital con QR',
+    text: 'Tus clientes escanean y ven la carta al momento.',
+    points: ['Soportes de mesa incluidos, con tu QR ya generado', 'Cambia platos, precios y fotos al instante', 'Se abre con la cámara, sin descargas'],
+    screens: { ph: 'burger-ph' },
+    href: 'https://cloakstudiosapp.github.io/MaquetaHamburgueseria/',
+    site: 'Lumbre & Miga',
+    clips: true,
+    // Soporte de mesa con QR y NFC, junto al móvil (three/stand.ts). Diseño: tools/stands.
+    stand: 'soporte-carta',
+  },
+  {
+    id: 'resenas',
+    title: 'Placa NFC para reseñas',
+    text: 'Acercan el móvil a la placa y, por NFC, te dejan su opinión.',
+    points: ['Placas incluidas, ya configuradas y con tu QR', 'Lleva directo a tu página de reseñas', 'Sin descargas: acercar el móvil y listo'],
+    screens: { ph: 'resena-ph' },
+    clips: true,
+    stand: 'soporte-resenas',
+  },
+] as const;
+---
+<section class="section svc" id="servicios" aria-labelledby="servicios-title" style={`--steps:${services.length}`}>
+  <!-- Una pantalla de scroll por servicio; el contenido se queda fijo y va cambiando (scripts/carousel.ts) -->
+  {services.map((_, i) => <span class="svc__stop" style={`--i:${i}`} aria-hidden="true"></span>)}
+  <div class="svc__pin" data-svc-pin>
+  <!-- El lado blanco. Con 3D lo sustituye la sala de three/room.ts, que toma de aquí la forma -->
+  <div class="svc__light" aria-hidden="true"></div>
+  <div class="section__inner svc__inner" data-svc-body>
+    <h2 class="sr-only" id="servicios-title">Servicios</h2>
+
+    <div class="carousel" data-carousel role="group" aria-roledescription="carrusel" aria-label="Servicios">
+      {services.map((s, i) => (
+        <article
+          class:list={['slide', { 'is-active': i === 0, 'slide--flip': i % 2 === 1 }]}
+          data-slide
+          data-id={s.id}
+          data-pc={'pc' in s.screens ? s.screens.pc : ''}
+          data-ph={s.screens.ph}
+          data-href={'href' in s ? s.href : undefined}
+          data-stand={'stand' in s ? s.stand : undefined}
+          data-site={'site' in s ? s.site : undefined}
+          aria-roledescription="diapositiva"
+          aria-label={`${i + 1} de ${services.length}: ${s.title}`}
+        >
+          <div class="slide__head" data-head>
+            <h3 class="slide__title">{s.title}</h3>
+            <p class="slide__text">{s.text}</p>
+            <ul class="slide__points">{s.points.map((p) => <li>{p}</li>)}</ul>
+            <a class="btn slide__cta" href="#contacto" data-service={s.id} aria-label={`Pedir presupuesto: ${s.title}`}>Pedir presupuesto</a>
+          </div>
+        </article>
+      ))}
+
+      <!-- El dispositivo es el protagonista: grande, sobre el lado blanco, y se gira arrastrándolo -->
+      <div class="carousel__stage">
+        <figure class="device" data-device data-kind="pc" aria-label="Proyecto de ejemplo en 3D. Arrástralo o usa las flechas para girarlo.">
+          <div class="device__fallback" aria-hidden="true">
+            {services.flatMap((s, i) =>
+              Object.entries(s.screens).map(([kind, name]) => (
+                <img
+                  class:list={['shot', `shot--${kind}`, { 'is-active': i === 0 && kind === 'pc' }]}
+                  data-shot={name}
+                  data-clip={'clips' in s ? `${base}assets/video/${name}.mp4` : undefined}
+                  src={`${base}assets/screens/${name}.webp`}
+                  alt=""
+                  width={kind === 'pc' ? 1280 : 540}
+                  height={kind === 'pc' ? 720 : 1177}
+                  loading="lazy"
+                  decoding="async"
+                />
+              )),
+            )}
+          </div>
+          <a class="device__link" data-device-link href={services[0].href} target="_blank" rel="noopener" draggable="false" aria-label={`Abrir la web de ejemplo ${services[0].site} en una pestaña nueva`}>
+            <!-- Sigue al ratón sobre el dispositivo (scripts/carousel.ts) -->
+            <span class="peek" aria-hidden="true">Ver maqueta <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.500 11.500 11.500 4.500M5.500 4.500h6v6" /></svg></span>
+          </a>
+        </figure>
+
+        <div class="carousel__controls">
+          <!-- Un único interruptor: el mando se desliza y su icono pasa de portátil a móvil -->
+          <button class="toggle" type="button" role="switch" aria-checked="false" aria-label="Ver en móvil" data-toggle>
+            <span class="toggle__label" aria-hidden="true">PC</span>
+            <span class="toggle__track" aria-hidden="true"><span class="toggle__knob"><i class="toggle__screen"></i><i class="toggle__base"></i></span></span>
+            <span class="toggle__label" aria-hidden="true">Móvil</span>
+          </button>
+        </div>
+
+      </div>
+
+      <p class="sr-only" aria-live="polite" data-live></p>
+    </div>
+
+    <!-- Pasa a la pantalla siguiente (scripts/snap.ts) -->
+    <button class="more" type="button" data-next>
+      Scroll para ver más
+      <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v14M4.500 11.500 10 17l5.500-5.500" /></svg>
+    </button>
+  </div>
+  </div>
+</section>
+
+<style>
+  .svc { display: block; height: calc(var(--steps) * 100svh); padding: 0; }
+  .svc__stop { position: absolute; top: calc(var(--i) * 100svh); left: 0; width: 1px; height: 100svh; pointer-events: none; }
+  /* Una pantalla exacta partida en dos: negro con el texto y blanco con el dispositivo */
+  .svc__pin {
+    position: sticky; top: min(0px, 100svh - 30rem); isolation: isolate;
+    display: flex; flex-direction: column; height: 100svh; min-height: 30rem;
+    padding: calc(var(--header-h) + 0.25rem) var(--gutter) clamp(1rem, 3vh, 2.5rem);
+  }
+  .svc__light { position: absolute; inset: 0; z-index: -1; background: var(--text); clip-path: var(--light-shape); transition: clip-path 800ms var(--ease); }
+  /* La forma se sigue leyendo de aquí, ya sin transición: a medias, la sala se quedaría con la anterior */
+  :global(html.gl-on) .svc__light { transition: none; }
+  :global(html.has-room) .svc__light { visibility: hidden; }
+  .svc__inner { flex: 1; min-height: 0; max-width: none; display: grid; grid-template-rows: minmax(0, 1fr); }
+
+  .carousel {
+    width: 100%; min-height: 0;
+    display: grid;
+    grid-template: 'head' auto 'stage' minmax(0, 1fr) / minmax(0, 1fr);
+    row-gap: clamp(0.25rem, 0.8vh, 0.75rem);
+  }
+  /* Las diapositivas comparten la misma celda de la rejilla */
+  .slide { display: contents; }
+  .slide__head { grid-area: head; min-height: 7rem; }
+  .slide__title {
+    font: var(--title-weight) clamp(2rem, 10.6vw, 5rem) / 0.95 var(--font-display); font-stretch: var(--title-stretch);
+    letter-spacing: -0.005em; text-transform: uppercase; text-wrap: balance;
+  }
+  .slide__text { margin-top: 0.5rem; max-width: 20rem; font-weight: 500; font-size: 1.0625rem; line-height: 1.3; text-wrap: pretty; }
+
+  /* Ventajas y botón: solo donde sobra sitio (pantallas anchas y sin JS); en estrechas manda el dispositivo */
+  .slide__points { margin-top: 1.5rem; display: grid; gap: 0.625rem; font-size: 1.0625rem; line-height: 1.3; color: var(--text-2); }
+  .slide__points li { display: flex; gap: 0.75rem; }
+  /* Marca de verificación dibujada con dos bordes */
+  .slide__points li::before {
+    content: ''; flex: none; width: 0.375em; height: 0.75em; margin: 0.15em 0.25em 0 0.2em;
+    border: solid var(--check, var(--text)); border-width: 0 2px 2px 0; rotate: 42deg;
+  }
+  .slide__cta { margin-top: 1.75rem; --btn-bg: var(--text); --btn-fg: var(--space); --btn-line: var(--text); --cut-bg: var(--space); --cut-fg: var(--text); --cut-line: rgb(255 255 255 / 0.5); }
+
+  /* Con JS solo se ve la diapositiva activa; sin JS se listan las cuatro */
+  :global(html.js) .slide > * {
+    opacity: 0; visibility: hidden; transform: translateX(calc(var(--dir, 1) * min(2rem, var(--gutter) * 0.8)));
+    transition: opacity var(--t-content) var(--ease), transform 520ms var(--ease), visibility 0s linear var(--t-content);
+  }
+  :global(html.js) .slide.is-active > * { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+  :global(html.js) .slide.no-anim > * { transition: none; }
+
+  .carousel__stage {
+    grid-area: stage; position: relative; width: 100%; min-height: 0;
+    display: grid; grid-template: minmax(0, 1fr) 3.25rem / minmax(0, 1fr);
+  }
+  .device {
+    position: relative; width: 100%; height: 100%; min-height: 0;
+    display: grid; place-items: center;
+    /* El gesto horizontal gira el dispositivo; el vertical sigue siendo scroll */
+    touch-action: pan-y; -webkit-user-select: none; user-select: none;
+  }
+  .device:global(.is-live) { cursor: grab; }
+  .device:global(.is-dragging), .device:global(.is-dragging) .device__link { cursor: grabbing; }
+
+  /* Zona pulsable sobre el dispositivo; con 3D, devices.ts le da su tamaño exacto */
+  .device__link {
+    position: absolute; left: calc(50% + var(--dev-x, 0px)); top: var(--dev-y, 50%); translate: -50% -50%;
+    width: var(--pc-w, min(100%, 44rem)); height: var(--pc-h, auto); max-height: 100%; aspect-ratio: 16 / 9;
+    border-radius: 1rem; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  .device[data-kind='ph'] .device__link { width: var(--ph-w, auto); height: var(--ph-h, 100%); max-width: 100%; aspect-ratio: 540 / 1177; }
+  .device__link[hidden] { display: none; }
+  .peek {
+    position: absolute; left: var(--mx, 50%); top: var(--my, 50%); translate: -50% calc(-100% - 1rem);
+    display: inline-flex; align-items: center; gap: 0.5rem; width: max-content; padding: 0.75rem 1.125rem; border-radius: var(--radius-pill);
+    background: var(--white); color: var(--space); box-shadow: 0 0.5rem 1.75rem rgb(0 0 0 / 0.35);
+    font: 600 1rem / 1 var(--font-text); white-space: nowrap; pointer-events: none;
+    opacity: 0; scale: 0.8; transform-origin: 50% 100%;
+    transition: opacity var(--t-micro) linear, scale var(--t-content) var(--ease);
+  }
+  @media (hover: hover) { .device__link:hover .peek { opacity: 1; scale: 1; } }
+  .device__link:focus-visible .peek { opacity: 1; scale: 1; }
+  /* Al girarlo no estorba; durante el paso desde la portada aún no toca */
+  .device:global(.is-dragging) .peek, :global(html:is(.bridge, .sealing)) .peek { opacity: 0 !important; scale: 0.8; }
+
+  /* Respaldo sin WebGL: la captura dentro de un marco de dispositivo */
+  .device__fallback { display: grid; place-items: center; width: 100%; height: 100%; min-height: 0; }
+  :global(html.gl-pending) .device__fallback { visibility: hidden; }
+  .shot {
+    grid-area: 1 / 1; display: none; width: auto; height: auto; max-height: 100%;
+    border: 0.5rem solid #0d0d0d; background: #0d0d0d;
+    box-shadow: 0 0 0 1px var(--line);
+  }
+  .shot.is-active { display: block; }
+  .shot--pc { max-width: min(100%, 44rem); border-radius: 0.875rem; }
+  .shot--ph { max-width: 46%; border-radius: 1.75rem; }
+
+  .carousel__stage { --focus: var(--space); }
+
+  /* Abajo del todo, del lado del texto; en vertical, centrado sobre el blanco */
+  .more {
+    position: absolute; left: 50%; bottom: 0.5rem; translate: -50% 0; z-index: 2;
+    display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding: 0 0.5rem;
+    border: 0; background: none; color: var(--space); --focus: var(--space);
+    font: 500 1rem / 1.2 var(--font-text); white-space: nowrap; cursor: pointer;
+  }
+  :global(html:not(.js)) .more { display: none; }
+  @media (prefers-reduced-motion: no-preference) {
+    @keyframes nudge { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(0.375rem); } }
+    .more svg { animation: nudge 2.4s var(--ease) infinite; }
+  }
+  @media (max-height: 38rem) { .more { display: none; } }
+
+  /* Interruptor PC / móvil. Su bloque reserva el alto aunque el servicio solo tenga móvil */
+  .carousel__controls { --ink: var(--space); --dim: #5a5959; display: flex; justify-content: center; align-items: end; }
+  .toggle {
+    display: inline-flex; align-items: center; gap: 0.75rem; min-height: 3rem; padding: 0;
+    border: 0; background: none; color: var(--dim); font: 500 1rem / 1 var(--font-text); cursor: pointer;
+    border-radius: var(--radius-pill);
+  }
+  .toggle { transition: opacity var(--t-content) var(--ease); }
+  /* En el paso desde la portada el dispositivo aún es mayor que su hueco: aparece al llegar */
+  :global(html.bridge) .toggle { opacity: 0; }
+  .toggle[hidden] { display: none; }
+  .toggle__label { transition: color var(--t-content) var(--ease); }
+  .toggle[aria-checked='false'] .toggle__label:first-child, .toggle[aria-checked='true'] .toggle__label:last-child { color: var(--ink); }
+  .toggle__track {
+    position: relative; width: 4.5rem; height: 2.375rem; border-radius: var(--radius-pill); background: var(--ink);
+    transition: background-color 500ms var(--ease);
+  }
+  .toggle__knob {
+    position: absolute; top: 0.25rem; left: 0.25rem; width: 1.875rem; height: 1.875rem; border-radius: var(--radius-pill);
+    background: var(--knob, var(--text));
+    transition: left 520ms cubic-bezier(0.34, 1.45, 0.5, 1), width 260ms var(--ease), background-color 500ms var(--ease);
+  }
+  .toggle[aria-checked='true'] .toggle__knob { left: 2.375rem; }
+  /* Al pulsar, el mando se estira hacia el otro lado */
+  .toggle:active .toggle__knob { width: 2.375rem; }
+  .toggle[aria-checked='true']:active .toggle__knob { left: 1.875rem; }
+  .toggle__screen, .toggle__base { position: absolute; left: 50%; top: 50%; translate: -50% -50%; }
+  .toggle__screen {
+    width: 0.875rem; height: 0.5625rem; margin-top: -0.0625rem; border: 1.5px solid var(--ink); border-radius: 0.125rem;
+    transition: width 420ms var(--ease) 80ms, height 420ms var(--ease) 80ms, border-radius 420ms var(--ease) 80ms, margin 420ms var(--ease) 80ms;
+  }
+  .toggle__base { width: 1.125rem; height: 1.5px; margin-top: 0.375rem; border-radius: 1px; background: var(--ink); transition: width 300ms var(--ease) 80ms, opacity 200ms linear 80ms; }
+  .toggle[aria-checked='true'] .toggle__screen { width: 0.625rem; height: 1rem; margin-top: 0; border-radius: 0.1875rem; }
+  .toggle[aria-checked='true'] .toggle__base { width: 0; opacity: 0; }
+
+  /* Sin JS: lista de servicios, sin carrusel ni alto fijo */
+  :global(html:not(.js)) .svc { height: auto; }
+  :global(html:not(.js)) :is(.svc__pin, .svc__inner) { display: block; position: static; height: auto; }
+  :global(html:not(.js)) :is(.svc__light, .svc__stop, .carousel__controls) { display: none; }
+  :global(html:not(.js)) .carousel { display: block; }
+  :global(html:not(.js)) .slide { display: block; padding-block: 1.5rem; border-top: 1px solid var(--line); }
+  :global(html:not(.js)) .carousel__stage { display: block; height: 60svh; margin-top: 1rem; }
+
+  /* Pantallas anchas: texto arriba a un lado; dispositivo abajo al otro, con su interruptor justo encima.
+     En los servicios pares todo se invierte y el texto va en negro, sobre el lado blanco. */
+  @media (min-width: 56rem) and (min-aspect-ratio: 5/4) {
+    .svc__pin { padding-top: calc(var(--header-h) + 3svh); }
+    :global(html.js) .carousel { position: relative; }
+    .slide__head { justify-self: start; min-height: 0; width: calc(45vw - var(--gutter)); }
+    .more { left: calc(var(--gutter) - 0.5rem); bottom: clamp(0.5rem, 2svh, 1.75rem); translate: none; color: var(--text); --focus: var(--text); animation: more-a 900ms linear; }
+    :global(html.svc-flip) .more { left: calc(58vw - 0.5rem); color: var(--space); --focus: var(--space); animation-name: more-b; }
+    /* Al invertirse la composición cambia de lado: reaparece cuando el muro ya ha pasado (dos nombres, para que se repita) */
+    @keyframes more-a { 0%, 55% { opacity: 0; } }
+    @keyframes more-b { 0%, 55% { opacity: 0; } }
+    .slide__title { font-size: clamp(3.5rem, min(8.4vw, 15svh), 11rem); }
+    .slide__text { margin-top: 1.125rem; max-width: 23em; font-size: clamp(1.125rem, 1.5vw, 1.625rem); }
+    .slide__points { margin-top: clamp(1rem, 3svh, 2.25rem); gap: clamp(0.375rem, 1.1svh, 0.75rem); font-size: clamp(1rem, 1.15vw, 1.25rem); }
+    .slide__points { max-width: calc(40vw - var(--gutter)); }
+    .slide__cta { margin-top: clamp(1rem, 3.4svh, 2.5rem); }
+    /* El texto va por delante del 3D: espera a que el dispositivo se aparte de su sitio */
+    :global(html.has-room) .slide.is-active > * { transition-delay: 320ms; }
+    :global(html.js) .slide--flip .slide__points { color: #4a4949; --check: var(--space); }
+    :global(html.js) .slide--flip .slide__cta { --btn-bg: var(--space); --btn-fg: var(--text); --btn-line: var(--space); --cut-bg: var(--white); --cut-fg: var(--space); --cut-line: var(--space); --focus: var(--space); }
+    :global(html.js) .slide--flip .slide__head { width: calc(42vw - var(--gutter)); margin-left: calc(58vw - var(--gutter)); color: var(--space); }
+
+    :global(html.js) .carousel__stage {
+      /* Sin área propia: el hueco es todo el carrusel, no solo lo que queda bajo el texto */
+      grid-area: auto; position: absolute; right: 0; bottom: 0; width: 55%; height: 100%;
+      grid-template: 3.5rem minmax(0, 1fr) / minmax(0, 1fr);
+    }
+    :global(html.js) .device { grid-row: 2; }
+    /* Pegado al borde superior del dispositivo, que cambia de alto entre PC y móvil */
+    .carousel__controls {
+      position: absolute; inset: 0 0 auto; height: 3rem; z-index: 1; pointer-events: none; padding-left: 4vw; /* fuera del canto del muro */
+      transform: translateY(max(0px, calc(3.5rem + var(--dev-y, 50%) - var(--dev-h, 0px) / 2 - 3.75rem)));
+      transition: transform 600ms var(--ease);
+    }
+    .toggle { pointer-events: auto; }
+    :global(html.js.svc-flip) .carousel__stage { right: auto; left: 0; --focus: var(--text); }
+    :global(html.svc-flip) .carousel__controls { padding-left: 0; --ink: var(--text); --dim: var(--text-3); --knob: var(--space); }
+  }
+
+  /* Pantallas anchas y bajas: algo más compacto, para que quepa «Scroll para ver más» bajo el botón */
+  @media (min-width: 56rem) and (min-aspect-ratio: 5/4) and (max-height: 47rem) {
+    .slide__title { font-size: clamp(3rem, min(8.4vw, 13svh), 11rem); }
+    .more { min-height: 2rem; bottom: 0.375rem; }
+  }
+
+  @media (max-width: 55.99rem), (max-aspect-ratio: 5/4) {
+    /* Sitio para «Scroll para ver más» */
+    :global(html.js) .svc__pin { padding-bottom: 3.25rem; }
+    /* Aire para que el quiebro del rayo se vea por encima del dispositivo */
+    :global(html.js) .carousel__stage { margin-top: 1.5rem; }
+    /* Pegado al borde inferior del dispositivo aunque a este le sobre alto */
+    .carousel__controls { transform: translateY(calc(-1 * max(0px, var(--dev-y, 0px) - var(--dev-h, 0px) / 2 - 1rem))); transition: transform 600ms var(--ease); }
+    :global(html.js) :is(.slide__points, .slide__cta) { display: none; }
+    /* Aquí se invierten el corte y el lado del texto */
+    :global(html.js) .slide--flip .slide__head { text-align: right; }
+    :global(html.js) .slide--flip .slide__text { margin-left: auto; }
+  }
+</style>
+
+<script>
+  import '../scripts/carousel.ts';
+</script>

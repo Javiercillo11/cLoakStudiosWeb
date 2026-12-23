@@ -1,0 +1,101 @@
+{
+  "axes": {
+    "units": "1 unidad = ancho del logo / 2 (logo normalizado a 2,0 de ancho)",
+    "up": "+Y",
+    "front": "+Z",
+    "handedness": "right",
+    "from_blender": "(x, y, z) -> (x, z, -y)"
+  },
+  "colorSpace": "valores lineales (Rec.709), no sRGB",
+  "parts": {
+    "LOGO_Cloak_C": {
+      "source": "Cloak_C",
+      "material": {
+        "name": "Cloak_Degradado",
+        "metalness": 0.5,
+        "roughness": 0.25,
+        "ior": 1.5,
+        "baseColor": "vertex",
+        "gradient": {
+          "axis": "+Y (altura normalizada de la pieza)",
+          "stops": [
+            {
+              "position": 0.0,
+              "colorLinear": [
+                0.55,
+                0.17,
+                0.89
+              ]
+            },
+            {
+              "position": 1.0,
+              "colorLinear": [
+                0.91,
+                0.11,
+                0.85
+              ]
+            }
+          ]
+        }
+      },
+      "bboxMin": [
+        -1.0,
+        -0.387191,
+        -0.219584
+      ],
+      "bboxMax": [
+        -0.077892,
+        0.387191,
+        0.219584
+      ]
+    },
+    "LOGO_Texto_STUDIOS": {
+      "source": "Texto_STUDIOS",
+      "material": {
+        "name": "STUDIOS_Morado",
+        "metalness": 0.0,
+        "roughness": 0.35,
+        "ior": 1.5,
+        "baseColorLinear": [
+          0.56,
+          0.14,
+          0.82
+        ]
+      },
+      "bboxMin": [
+        -0.021997,
+        -0.159042,
+        0.107456
+      ],
+      "bboxMax": [
+        1.0,
+        -0.076504,
+        0.126143
+      ]
+    },
+    "LOGO_Texto_cLoak": {
+      "source": "Texto_cLoak",
+      "material": {
+        "name": "cLoak_Blanco_Satinado",
+        "metalness": 0.0,
+        "roughness": 0.35,
+        "ior": 1.5,
+        "baseColorLinear": [
+          0.9,
+          0.9,
+          0.9
+        ]
+      },
+      "bboxMin": [
+        -0.064435,
+        -0.007981,
+        0.088768
+      ],
+      "bboxMax": [
+        1.0,
+        0.229511,
+        0.126143
+      ]
+    }
+  }
+}

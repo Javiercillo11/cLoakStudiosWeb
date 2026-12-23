@@ -1,0 +1,60 @@
+---
+const values = [
+  { title: 'Trato directo', text: 'Hablas siempre con quien diseña y programa tu proyecto. Sin intermediarios.' },
+  { title: 'Soluciones personalizadas', text: 'Cada negocio funciona a su manera. La solución se adapta a ti, no al revés.' },
+  { title: 'Código mantenible', text: 'Proyectos ordenados y documentados, pensados para crecer sin rehacerlos.' },
+  { title: 'Diseño cuidado', text: 'Cada pantalla se trabaja hasta que es clara, rápida y agradable de usar.' },
+  { title: 'Compromiso con cada proyecto', text: 'Pocos proyectos a la vez, para dedicarle al tuyo el tiempo que merece.' },
+];
+---
+<section class="section about" id="sobre" aria-labelledby="sobre-title">
+  <div class="section__inner about__grid">
+    <div class="about__intro">
+      <h2 class="h2" id="sobre-title" data-reveal>Detrás de cada proyecto <em>hay una persona.</em></h2>
+      <div class="about__body" data-reveal>
+        <p>
+          Soy <strong>Javier Sánchez</strong>, y cLoak Studios es mi estudio. Diseño y desarrollo cada proyecto
+          de principio a fin, así que la persona con la que hablas el primer día es la misma que escribe el código
+          y la que responde cuando necesitas un cambio.
+        </p>
+        <p>
+          Trabajo con negocios que quieren dar el paso a lo digital sin complicarse: una web que los represente,
+          una herramienta que les ahorre tiempo o una forma más sencilla de llegar a sus clientes.
+        </p>
+      </div>
+      <p class="about__sign" data-reveal>
+        <span class="about__name">Javier Sánchez</span>
+        <span class="about__role">Diseño y desarrollo · cLoak Studios</span>
+      </p>
+    </div>
+
+    <dl class="values">
+      {values.map((v) => (
+        <div class="value" data-reveal>
+          <dt>{v.title}</dt>
+          <dd>{v.text}</dd>
+        </div>
+      ))}
+    </dl>
+  </div>
+</section>
+
+<style>
+  .about__grid { display: grid; gap: clamp(2.5rem, 6vw, 5rem); }
+  .about__body { display: grid; gap: 1.125rem; margin-top: 1.75rem; max-width: 60ch; font-size: var(--fs-lead); color: var(--text-2); }
+  .about__body strong { color: var(--text); font-weight: 600; }
+  .about__sign { display: grid; gap: 0.5rem; margin-top: 2.25rem; }
+  .about__name { font: 700 var(--fs-h3) / 1.2 var(--font-display); letter-spacing: -0.015em; }
+  .about__role { color: var(--text); font-size: var(--fs-small); }
+
+  .values { margin: 0; }
+  .value { padding-block: 1.375rem; border-top: 1px solid var(--line); }
+  .value:last-child { border-bottom: 1px solid var(--line); }
+  .value dt { font: 600 1.0625rem / 1.3 var(--font-display); }
+  .value dd { margin: 0.375rem 0 0; color: var(--text-2); max-width: 46ch; }
+
+  @media (min-width: 60rem) {
+    .about__grid { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: start; }
+    .values { margin-top: 0.75rem; }
+  }
+</style>

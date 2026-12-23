@@ -1,0 +1,110 @@
+---
+// Página de trabajo: cinco bocetos de animación de intro para elegir. No forma parte de la web pública.
+import '@fontsource-variable/archivo/wdth.css';
+import '../styles/tokens.css';
+import { SKETCHES } from '../three/sketches';
+---
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Bocetos de intro · cLoak Studios</title>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Bocetos de intro</h1>
+        <p>Cinco propuestas para la animación del logo y la entrada del portátil. Cada una se repite en bucle: primero el logo, después el portátil.</p>
+      </header>
+
+      <div class="stage">
+        <canvas data-canvas aria-hidden="true"></canvas>
+        <p class="stage__msg" data-msg>Cargando modelos…</p>
+      </div>
+
+      <div class="picker" role="group" aria-label="Boceto">
+        {SKETCHES.map((s, i) => (
+          <button type="button" data-sketch={i} aria-pressed={i === 0 ? 'true' : 'false'}>
+            <span class="num">{i + 1}</span>
+            <span class="name">{s.name}</span>
+          </button>
+        ))}
+        <button type="button" class="again" data-again>Repetir</button>
+      </div>
+
+      <dl class="notes">
+        {SKETCHES.map((s, i) => (
+          <div class="note" data-note={i} hidden={i !== 0}>
+            <div><dt>Logo</dt><dd>{s.logo}</dd></div>
+            <div><dt>Portátil</dt><dd>{s.laptop}</dd></div>
+          </div>
+        ))}
+      </dl>
+    </main>
+
+    <script>
+      import { mountSketches } from '../three/sketches';
+      const canvas = document.querySelector<HTMLCanvasElement>('[data-canvas]')!;
+      const msg = document.querySelector<HTMLElement>('[data-msg]')!;
+      const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-sketch]')];
+      const notes = [...document.querySelectorAll<HTMLElement>('[data-note]')];
+      let current = 0;
+      mountSketches(canvas).then(
+        (api) => {
+          msg.hidden = true;
+          const show = (i: number) => {
+            current = i;
+            buttons.forEach((b, k) => b.setAttribute('aria-pressed', String(k === i)));
+            notes.forEach((n, k) => (n.hidden = k !== i));
+            api.play(i);
+          };
+          buttons.forEach((b, i) => b.addEventListener('click', () => show(i)));
+          document.querySelector('[data-again]')!.addEventListener('click', () => show(current));
+          // Teclas 1-5 para cambiar de boceto.
+          addEventListener('keydown', (e) => {
+            const i = Number(e.key) - 1;
+            if (i >= 0 && i < buttons.length) show(i);
+          });
+          show(0);
+        },
+        () => (msg.textContent = 'No se ha podido iniciar WebGL en este navegador.'),
+      );
+    </script>
+
+    <style>
+      * { box-sizing: border-box; }
+      html { background: #000; color-scheme: dark; }
+      body { margin: 0; color: var(--text); font: 400 1rem / 1.6 var(--font-text); -webkit-font-smoothing: antialiased; }
+      main { max-width: 72rem; margin-inline: auto; padding: clamp(1.25rem, 4vw, 3rem) var(--gutter) 4rem; }
+      h1 { margin: 0; font: 700 clamp(1.5rem, 1.1rem + 1.6vw, 2.25rem) / 1.1 var(--font-display); letter-spacing: -0.025em; }
+      header p { margin: 0.5rem 0 0; max-width: 62ch; color: var(--text-2); }
+
+      .stage { position: relative; margin-top: 1.5rem; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: #000; }
+      canvas { display: block; width: 100%; aspect-ratio: 16 / 9; }
+      .stage__msg { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--text-2); }
+      .stage__msg[hidden] { display: none; }
+
+      .picker { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
+      button {
+        display: inline-flex; align-items: center; gap: 0.625rem; min-height: 2.75rem; padding: 0 1rem;
+        border: 1px solid var(--line-strong); border-radius: var(--radius-pill); background: transparent;
+        color: var(--text-2); font: 600 0.9375rem / 1 var(--font-text); cursor: pointer;
+        transition: background-color var(--t-micro) var(--ease), color var(--t-micro) var(--ease), border-color var(--t-micro) var(--ease);
+      }
+      button:hover { color: var(--text); border-color: var(--text); }
+      button[aria-pressed='true'] { background: var(--fill-strong); border-color: var(--text); color: var(--text); }
+      button:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+      .num { font: 500 0.75rem / 1 var(--font-mono); color: var(--text); }
+      .again { margin-left: auto; }
+
+      .notes { margin: 1.25rem 0 0; }
+      .note { display: grid; gap: 1rem 2.5rem; }
+      .note[hidden] { display: none; }
+      dt { font: 600 0.8125rem / 1.2 var(--font-text); color: var(--text); }
+      dd { margin: 0.25rem 0 0; color: var(--text-2); max-width: 52ch; }
+      @media (min-width: 48rem) { .note { grid-template-columns: 1fr 1fr; } }
+    </style>
+  </body>
+</html>
