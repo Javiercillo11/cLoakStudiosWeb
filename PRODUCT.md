@@ -40,7 +40,7 @@ Una única landing con cuatro secciones a pantalla completa: Portada, Servicios,
 - Paleta (plantilla `intelligence-layer.html`, elegida por el cliente): fondo `#050505`, texto `#FAFAFA` / `#A7A6A6` / `#8B8A8A`, botones blancos con texto negro. Sin violeta en la interfaz: el único color es el del logo, y la luz cálida la pone el vídeo.
 - Tipografía: Archivo en toda la web; titulares condensados (62 %), peso 850 y en mayúsculas.
 - Curva de movimiento de marca: `cubic-bezier(.22,1,.36,1)`.
-- Titular: «Más clientes para tu negocio».
+- Titular: «Tu negocio. Su próxima versión.».
 - Un único elemento protagonista iluminado por composición; sin exceso de neón, cristal ni gradientes.
 
 ## Evidence on Hand
