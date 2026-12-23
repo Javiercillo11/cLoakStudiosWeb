@@ -64,7 +64,7 @@ test.describe('página completa', () => {
   });
 
   test('salto por pantallas: un gesto de rueda o una tecla lleva a la sección siguiente', async ({ page }) => {
-    test.setTimeout(200_000); // ocho saltos a ~1 fotograma por segundo
+    test.setTimeout(200_000); // nueve saltos a ~1 fotograma por segundo
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('./');
     await expect(page.locator('html')).toHaveClass(/has-bridge/, { timeout: 20_000 });
@@ -80,7 +80,7 @@ test.describe('página completa', () => {
     await arrives('servicios');
     // Dentro de Servicios, cada paso es un servicio; tras el último llegan El proceso y Contacto.
     const title = page.locator('.slide.is-active h3');
-    for (const name of ['Tu negocio en una app', 'Carta digital con QR', 'Placa NFC para reseñas']) {
+    for (const name of ['Tu negocio en una app', 'Carta digital con QR', 'Placa NFC para reseñas', 'Tu portfolio personal en tarjetas de negocio']) {
       await page.keyboard.press('PageDown');
       await expect(title).toHaveText(name);
       await expect(page.locator('html')).not.toHaveClass(/is-(snapping|bridging)/, { timeout: 30_000 });
@@ -93,7 +93,7 @@ test.describe('página completa', () => {
     await arrives('proceso');
     await page.mouse.wheel(0, -120);
     await expect(title).toBeInViewport({ timeout: 20_000 });
-    await expect(title).toHaveText('Placa NFC para reseñas');
+    await expect(title).toHaveText('Tu portfolio personal en tarjetas de negocio');
     // Cada sección ocupa al menos una pantalla.
     const heights = await page.evaluate(() => [...document.querySelectorAll('main > section')].map((s) => s.getBoundingClientRect().height));
     for (const h of heights) expect(h).toBeGreaterThanOrEqual(900);

@@ -1,0 +1,43 @@
+<!doctype html>
+<!-- Diseño de la tarjeta NFC (8,5 × 5 cm), por las dos caras. Se pasa a WebP con tools/stands.mjs.
+     Es la tarjeta de la dueña del portfolio que se ve en la pantalla (tools/portfolio-video.mjs): mismo retrato,
+     tipografía (Kanit, de Google Fonts: hace falta conexión), degradados y objetos. -->
+<html lang="es">
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;900&display=block" rel="stylesheet">
+<style>
+  * { margin: 0; box-sizing: border-box; }
+  body { width: 1360px; height: 800px; background: #0c0c0c; color: #d7e2ea; font-family: Kanit, sans-serif; text-transform: uppercase; }
+  .card { display: none; position: absolute; inset: 0; overflow: hidden; background: #0c0c0c; }
+  .card:target { display: block; }
+  .card > * { position: absolute; }
+  .title { font-weight: 900; line-height: 0.85; letter-spacing: -0.02em; white-space: nowrap; background: linear-gradient(180deg, #7b818c 0%, #cfdde7 100%); -webkit-background-clip: text; color: transparent; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 24px; height: 104px; padding: 0 48px; border-radius: 99px; color: #fff;
+    font-size: 40px; font-weight: 500; letter-spacing: 0.08em; white-space: nowrap;
+    background: linear-gradient(123deg, #18011f 7%, #b600a8 37%, #7621b0 72%, #be4c00 100%);
+    box-shadow: 0 4px 4px rgb(181 1 167 / 0.25), 4px 4px 12px #7721b1 inset; outline: 4px solid #e3e3e3; outline-offset: -5px;
+  }
+  .small { font-size: 40px; font-weight: 400; line-height: 1.3; letter-spacing: 0.05em; }
+</style>
+
+<section class="card" id="anverso">
+  <h1 class="title" style="left:0;right:0;top:78px;font-size:236px;text-align:center">Hi, i’m mina</h1>
+  <img src="mina.webp" alt="" style="width:720px;left:320px;top:72px">
+  <p class="small" style="left:64px;bottom:54px">3D<br>creator</p>
+  <p class="small" style="right:64px;bottom:54px;text-align:right">Portfolio</p>
+</section>
+
+<section class="card" id="reverso">
+  <h2 class="title" style="left:64px;top:110px;font-size:290px">Mina</h2>
+  <p class="small" style="left:72px;top:390px;font-size:54px">3D creator</p>
+  <p class="pill" style="left:64px;bottom:72px">Acerca tu móvil</p>
+  <svg viewBox="0 0 100 100" fill="none" stroke-linecap="round" style="width:350px;right:120px;top:225px">
+    <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e22bd3"/><stop offset=".6" stop-color="#9b46e6"/><stop offset="1" stop-color="#f0701a"/></linearGradient></defs>
+    <circle cx="50" cy="50" r="47" stroke="url(#g)" stroke-width="2.4"/>
+    <g stroke="#d7e2ea" stroke-width="5"><path d="M41 41q6.500 9 0 18M51 35q10 15 0 30M61 29q14 21 0 42"/></g><circle cx="32" cy="50" r="4" fill="#d7e2ea"/>
+  </svg>
+  <img src="luna.webp" alt="" style="width:190px;right:400px;top:70px">
+  <img src="cubo.webp" alt="" style="width:220px;right:44px;bottom:44px">
+</section>
+</html>

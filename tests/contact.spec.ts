@@ -164,6 +164,26 @@ test.describe('contacto', () => {
     });
   }
 
+  test('la piedra sigue al ratón; con movimiento reducido se queda quieta', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    // Una franja del corte sin texto, donde se cruzan la piedra y la sala.
+    const look = async (x: number, y: number) => {
+      await page.mouse.move(x, y);
+      await page.waitForTimeout(2500);
+      return page.screenshot({ clip: { x: 640, y: 560, width: 80, height: 200 } });
+    };
+    for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+      await page.emulateMedia({ reducedMotion });
+      await page.goto('about:blank');
+      await page.goto('./#contacto');
+      await expect(page.locator('#contacto [data-wall]')).toHaveClass(/has-stone/);
+      if (reducedMotion !== 'reduce') await expect(page.locator('[data-form]')).toHaveClass(/is-in/);
+      const left = await look(20, 450);
+      const right = await look(1420, 450);
+      expect(left.equals(right)).toBe(reducedMotion === 'reduce');
+    }
+  });
+
   test('«Servicios» del menú: Contacto se aleja en la pantalla del dispositivo y queda el primer servicio', async ({ page }) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width: 800, height: 500 }); // por software, una foto grande tarda mucho

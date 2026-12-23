@@ -20,6 +20,7 @@ export async function boot(canvas: HTMLCanvasElement): Promise<void> {
       devices?.release();
       devices?.seal(0);
       devices?.pauseClips();
+      devices?.placeCardButton(false);
       root.classList.remove('gl-on', 'gl-pending', 'has-bridge', 'has-room');
     },
   });

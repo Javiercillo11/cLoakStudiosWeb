@@ -8,7 +8,7 @@ const supabase = supabaseTarget(import.meta.env.PUBLIC_SUPABASE_URL, import.meta
 const connected = Boolean(accessKey || supabase);
 
 // La app solo admite web, app, qr y otro, y «qr» exige el nombre del negocio, que aquí no se pide:
-// carta y reseñas entran como «otro», con el servicio elegido en los detalles.
+// carta, reseñas y portfolio entran como «otro», con el servicio elegido en los detalles.
 const LEAD_SERVICE: Record<string, string> = { web: 'web', gestion: 'app' };
 
 function send(data: Record<string, string>, service: string) {

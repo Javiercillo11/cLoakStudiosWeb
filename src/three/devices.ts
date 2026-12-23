@@ -28,6 +28,7 @@ import { clamp01, damp, lerp, smooth } from './math';
 import { loadModel } from './models';
 import { type Ground, type Room, TILT } from './room';
 import { DIST, type Stage } from './stage';
+import { CARD } from './card';
 import { Stand } from './stand';
 
 type Kind = 'pc' | 'ph';
@@ -44,8 +45,22 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 const LID_OPEN = -1.7833; // rad (102,2°), la apertura con la que está modelado (tools/import-devices.mjs)
 /** Caja visual de cada dispositivo (unidades de modelo) para encuadrarlo en su hueco. */
 const BOX = { pc: { w: 3.3, h: 2.5 }, ph: { w: 1.2, h: 2.15 } };
-/** Móvil y soporte de mesa juntos: ancho del conjunto y a qué distancia de su centro va cada uno. El soporte, por fuera y algo más atrás. */
-const DUO = { w: 2.1, ph: 0.45, stand: 0.68 };
+/**
+ * Dispositivo y objeto que lo acompaña (three/stand.ts): ancho del conjunto, a qué distancia de su centro va cada uno
+ * (el objeto, por fuera) y cuánto queda el objeto por delante o por detrás.
+ */
+interface Duo {
+  w: number;
+  dev: number;
+  stand: number;
+  ahead: number;
+  /** Tamaño del objeto respecto al suyo. */
+  size?: number;
+}
+const DUO: { stand: Partial<Record<Kind, Duo>>; card: Record<Kind, Duo> } = {
+  stand: { ph: { w: 2.1, dev: 0.45, stand: 0.68, ahead: -0.75 } },
+  card: { pc: { w: 4.2, dev: 0.5, stand: 1.5, ahead: 1.35 }, ph: { w: 2.02, dev: 0.41, stand: 0.63, ahead: 0.2, size: 0.58 } },
+};
 /** Pose de reposo: el portátil, apenas desde arriba para que se vea el teclado. */
 const REST = { pc: { pitch: TILT }, ph: { pitch: 0 } };
 /** Giro de reposo con la sección partida: a la derecha de la pantalla y vuelto hacia el texto. */
@@ -247,6 +262,7 @@ export class DeviceActor {
   lamp = 0;
   /** Píxeles que Servicios se ha ido hacia arriba al pasar a «El proceso». */
   private offset = 0;
+  private cardButton = document.querySelector<HTMLButtonElement>('[data-card-turn]');
   private process = [...document.querySelectorAll<HTMLElement>('[data-proc-item]')];
   private carried = false;
   /** Muro en el corte de «El proceso» (0..1) y cuánto se aquieta el punto de vista para casar con el de Contacto. */
@@ -292,7 +308,7 @@ export class DeviceActor {
       vars.setProperty(`--${k}-h`, `${BOX[k].h * fit}px`);
       if (k !== this.el.dataset.kind) continue;
       vars.setProperty('--dev-h', `${BOX[k].h * fit}px`);
-      vars.setProperty('--dev-x', `${-this.standSide() * DUO.ph * fit}px`);
+      vars.setProperty('--dev-x', `${-this.standSide() * (this.duo(k)?.dev ?? 0) * fit}px`);
     }
     const img = this.heroPoster;
     if (!img?.naturalWidth) return;
@@ -303,7 +319,13 @@ export class DeviceActor {
     this.frame = { x: b.left + (b.width - w) * px + w / 2, y: b.top + scrollY + (b.height - h) * py + h / 2, w, h };
   }
 
-  /** Lado del soporte: -1 izquierda, 1 derecha, 0 si el servicio no lleva. */
+  /** Cómo se reparten el sitio el dispositivo y su acompañante, si lo hay. */
+  private duo(k: Kind) {
+    const { stand } = this.el.dataset;
+    return stand ? DUO[stand === 'tarjeta' ? 'card' : 'stand'][k] : undefined;
+  }
+
+  /** Lado del acompañante: -1 izquierda, 1 derecha, 0 si el servicio no lleva. */
   private standSide() {
     if (!this.el.dataset.stand) return 0;
     return document.documentElement.classList.contains('svc-flip') ? -1 : 1;
@@ -313,10 +335,27 @@ export class DeviceActor {
     return this.stand.ground;
   }
 
+  /** Zona pulsable de la tarjeta («Girar»), encima de donde se ve. */
+  placeCardButton(on: boolean) {
+    const b = this.cardButton;
+    if (!b) return;
+    const st = this.stage;
+    const scale = on ? this.stand.cardAt(this.tmp) : 0;
+    if (b.hidden !== !scale) b.hidden = !scale;
+    if (!scale) return;
+    const near = DIST / (DIST - this.tmp.z);
+    const { x, y } = this.tmp.project(st.camera);
+    const { style } = b;
+    style.left = `${(((x + 1) / 2) * st.width - this.rect.x).toFixed(1)}px`;
+    style.top = `${(((1 - y) / 2) * st.height - (this.rect.y - this.end)).toFixed(1)}px`;
+    style.width = `${((CARD.w * scale * near) / st.unitsPerPx).toFixed(1)}px`;
+    style.height = `${((CARD.h * scale * near) / st.unitsPerPx).toFixed(1)}px`;
+  }
+
   /** Con la sección partida el portátil va girado y a un lado: en perspectiva ocupa algo más que de frente. */
   private box(k: Kind) {
     const m = k === 'pc' && split.matches ? 1.16 : 1;
-    const w = k === 'ph' && this.standSide() ? DUO.w : BOX[k].w;
+    const w = this.duo(k)?.w ?? BOX[k].w;
     return { w: w * m, h: BOX[k].h * m };
   }
 
@@ -555,6 +594,7 @@ export class DeviceActor {
       }
     }
     classList.add('on-light', 'nav-dark');
+    classList.toggle('in-room', c > 0.45);
     if (this.svcBody) this.svcBody.style.opacity = String(1 - smooth(0, 0.3, c));
     for (const el of this.process) el.style.opacity = String(smooth(0.6, 0.95, c));
   }
@@ -676,6 +716,7 @@ export class DeviceActor {
     const full = this.photo && q < 0.12 ? this.skin : undefined;
     classList.toggle('on-light', full?.light ?? light > 0.35);
     classList.toggle('nav-dark', full?.nav ?? light > 0.8);
+    classList.toggle('in-room', !!full?.nav);
     if (this.heroCopy) this.heroCopy.style.opacity = String(1 - smooth(0, 0.1, q));
     if (this.svcBody) this.svcBody.style.opacity = String(at(PHASE.text));
   }
@@ -730,9 +771,10 @@ export class DeviceActor {
     el.addEventListener('pointerup', release);
     el.addEventListener('pointercancel', release);
 
-    // Al soltar después de girarlo no se abre la web.
+    // Al soltar después de girarlo no se abre la web ni se da la vuelta a la tarjeta.
     el.addEventListener('click', (e) => {
       if (moved > DRAG_SLOP) e.preventDefault();
+      else if ((e.target as Element).closest('[data-card-turn]')) this.stand.turnOver();
       moved = 0;
     });
     el.addEventListener('dragstart', (e) => e.preventDefault());
@@ -867,6 +909,7 @@ export class DeviceActor {
     this.stand.root.visible = here && this.stand.shown && !this.photo; // no viene de otra sección con el del último servicio
     this.syncClip(here, this.opened && (!bridging || q >= PHASE.open[0]));
     if (!this.visible) {
+      this.placeCardButton(false);
       this.seal(0);
       return;
     }
@@ -892,7 +935,8 @@ export class DeviceActor {
     const fit = Math.min(r.w / box.w, h / box.h);
     const c = this.cur;
     const side = this.standSide();
-    const to = { s: fit, x: r.x + r.w / 2 - side * DUO.ph * fit, y: mid, yaw: this.yaw };
+    const duo = this.duo(this.kind);
+    const to = { s: fit, x: r.x + r.w / 2 - side * (duo?.dev ?? 0) * fit, y: mid, yaw: this.yaw };
     if (!c.s) Object.assign(c, to);
     c.s = damp(c.s, to.s, 10, dt);
     c.x = damp(c.x, to.x, 5, dt);
@@ -907,12 +951,12 @@ export class DeviceActor {
     const face = c.yaw + Math.atan(this.room.eye.x / DIST);
     this.rig.rotation.set(rest.pitch + u.pitch, face + u.yaw + this.pose.spin + this.pose.kick, 0);
     this.settle(scale, face + u.yaw + this.pose.spin);
-    // El soporte se apoya a la misma altura que el móvil y gira con él, algo más vuelto hacia el centro.
-    if (side) {
+    // El acompañante se apoya en el mismo suelo que el dispositivo y gira con él, algo más vuelto hacia el centro.
+    if (duo) {
       const s = fit * st.unitsPerPx;
-      const x = st.toWorldX(r.x + r.w / 2 + side * DUO.stand * fit);
-      const y = st.toWorldY(mid - this.end) + s * this.foot.ph.y;
-      this.stand.aim(x, y, s, this.yaw - side * 0.22 + Math.atan(this.room.eye.x / DIST), this.room.eye.x);
+      const x = st.toWorldX(r.x + r.w / 2 + side * duo.stand * fit);
+      const y = st.toWorldY(mid - this.end) + s * this.foot[this.kind].y * (Math.cos(rest.pitch) + Math.sin(rest.pitch) * Math.tan(TILT));
+      this.stand.aim(x, y, s * (duo.size ?? 1), this.yaw - side * 0.22 + Math.atan(this.room.eye.x / DIST), this.room.eye.x, duo.ahead, dt);
     }
     // Al irse a «El proceso» salen por su lado (o hacia abajo en vertical), sin sombra ya.
     const gone = this.bridging ? 0 : clamp01(this.offset / vh);
@@ -924,7 +968,8 @@ export class DeviceActor {
     this.root.position.y += dy;
     this.rig.rotation.y -= away * 0.7 * out;
     this.ground.shade *= 1 - smooth(0, 0.3, gone);
-    this.stand.update(u.yaw - away * 0.7 * out, dx, dy, 1 - smooth(0, 0.3, gone));
+    this.stand.update(dt, u.yaw - away * 0.7 * out, dx, dy, 1 - smooth(0, 0.3, gone), u.idle < SETTLE_AFTER || !!this.cardButton?.matches(':hover, :focus-visible'));
+    this.placeCardButton(!this.bridging && gone < 0.02);
 
     const uni = this.screens[this.kind].uniforms;
     uni.uIn.value = can && q < SWAP ? 0 : 1;

@@ -58,11 +58,12 @@ const tall = '(max-aspect-ratio: 2/3)';
   }
   .hero__sub span { display: block; }
   .hero__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 2.5rem; margin-top: clamp(1.25rem, 3svh, 2rem); }
+  /* Como los enlaces del menú: gris, y blanco al pasar el ratón */
   .hero__ghost {
     display: inline-flex; align-items: center; min-height: 2.75rem;
-    color: var(--text); font-weight: 500; font-size: 1.0625rem; text-decoration: none; text-underline-offset: 0.35em;
+    color: var(--text-2); font: 400 1.0625rem / 1 var(--font-text); text-decoration: none; transition: color var(--t-micro) var(--ease);
   }
-  .hero__ghost:hover { text-decoration: underline; text-decoration-thickness: 1px; }
+  .hero__ghost:hover { color: var(--text); }
 
   .hero__scroll {
     align-self: center; margin-top: auto; padding: 0.5rem 1rem;

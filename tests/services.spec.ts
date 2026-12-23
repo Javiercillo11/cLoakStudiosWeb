@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import { expectNoOverflow, trackErrors } from './helpers';
 
-const NAMES = ['Páginas web', 'Tu negocio en una app', 'Carta digital con QR', 'Placa NFC para reseñas'];
+const NAMES = ['Páginas web', 'Tu negocio en una app', 'Carta digital con QR', 'Placa NFC para reseñas', 'Tu portfolio personal en tarjetas de negocio'];
 /** Lleva el scroll a la parada de un servicio, como haría la rueda. */
 const pick = async (page: Page, name: string) => {
   await page.evaluate((i) => document.querySelectorAll('.svc__stop')[i].scrollIntoView({ behavior: 'instant' }), NAMES.indexOf(name));
@@ -15,6 +15,7 @@ test.describe('servicios', () => {
   });
 
   test('un gesto de scroll pasa de servicio en servicio, lo anuncia y al final sale a «El proceso»', async ({ page }) => {
+    test.setTimeout(90_000); // con WebGL por software cada paso tarda
     const errors = trackErrors(page);
     const carousel = page.getByRole('group', { name: 'Servicios' });
     const title = carousel.locator('.slide.is-active h3');
@@ -30,10 +31,10 @@ test.describe('servicios', () => {
       if (i === 0) continue;
       await step(1);
       await expect(title).toHaveText(name);
-      await expect(carousel.locator('[data-live]')).toHaveText(`Servicio ${i + 1} de 4: ${name}`);
+      await expect(carousel.locator('[data-live]')).toHaveText(`Servicio ${i + 1} de ${NAMES.length}: ${name}`);
     }
     await step(-1);
-    await expect(title).toHaveText(NAMES[2]);
+    await expect(title).toHaveText(NAMES[NAMES.length - 2]);
     await step(1);
     await step(1);
     await expect(page.locator('#proceso')).toBeInViewport({ ratio: 0.5 });
@@ -129,7 +130,9 @@ test.describe('servicios', () => {
     expect(device.y + device.height / 2).toBeGreaterThan(title.y + title.height / 2);
     expect(device.height).toBeGreaterThan(900 * 0.45);
     for (const slide of await page.locator('[data-slide]').all()) {
-      expect((await slide.locator('h3').innerText()).length).toBeLessThanOrEqual(22);
+      // El del portfolio es largo por decisión del cliente: va más pequeño (`slide--long`).
+      const long = await slide.evaluate((el) => el.classList.contains('slide--long'));
+      expect((await slide.locator('h3').innerText()).length).toBeLessThanOrEqual(long ? 44 : 22);
       expect((await slide.locator('.slide__text').innerText()).length).toBeLessThanOrEqual(70);
     }
     // El contenido fijo cabe en una pantalla.
@@ -229,6 +232,39 @@ test.describe('servicios', () => {
     expect(errors).toEqual([]);
   });
 
+  test('el portfolio tiene vista de PC y de móvil, las dos con la tarjeta por sus dos caras', async ({ page }) => {
+    const errors = trackErrors(page);
+    const device = page.locator('[data-device]');
+    await expect(device).toHaveClass(/is-live/, { timeout: 20_000 });
+    const faces = ['anverso', 'reverso'].map((f) => page.waitForResponse((r) => r.url().endsWith(`tarjeta-${f}.webp`) && r.ok()));
+    await pick(page, NAMES[4]);
+    await Promise.all(faces);
+    await expect(device).toHaveAttribute('data-screen', 'portfolio-pc');
+    await expect(device).toHaveAttribute('data-stand', 'tarjeta');
+    await settled(page);
+    await page.getByRole('switch', { name: 'Ver en móvil' }).click();
+    await expect(device).toHaveAttribute('data-screen', 'portfolio-ph');
+    await expect(device).toHaveAttribute('data-stand', 'tarjeta');
+
+    // La tarjeta avisa de que se puede girar y, al pulsarla, enseña la otra cara.
+    const card = page.getByRole('button', { name: 'Girar la tarjeta' });
+    await expect(card).toBeVisible({ timeout: 15_000 });
+    await page.waitForTimeout(2500); // ya en su sitio
+    const box = (await card.boundingBox())!;
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.move(x, y);
+    await expect(card.getByText('Girar')).toHaveCSS('opacity', '1');
+    // Con el ratón encima no se gira sola.
+    const look = () => page.screenshot({ clip: { x: box.x + box.width * 0.55, y: box.y + box.height * 0.6, width: box.width * 0.35, height: box.height * 0.3 } });
+    await page.waitForTimeout(3000);
+    const front = await look();
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(4000);
+    expect((await look()).equals(front)).toBe(false);
+    await expect(device).toHaveAttribute('data-screen', 'portfolio-ph');
+    expect(errors).toEqual([]);
+  });
+
   test('al pasar a «El proceso» el muro cambia de corte y solo entonces aparece el texto; al volver se deshace', async ({ page }) => {
     const errors = trackErrors(page);
     const html = page.locator('html');
@@ -257,6 +293,7 @@ test.describe('servicios', () => {
   });
 
   test('en móvil cabe sin scroll horizontal y el gesto vertical sigue siendo scroll', async ({ browser }) => {
+    test.setTimeout(90_000); // con WebGL por software cada paso tarda
     const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true });
     const page = await ctx.newPage();
     await page.goto('./#servicios');

@@ -140,8 +140,8 @@ const links = [
     :global(html.on-light) .header.is-stuck { background: transparent; }
     :global(html.on-light) .sound { background-color: var(--space); border-color: var(--space); color: var(--text); --on: rgb(var(--glow)); --cut-bg: var(--white); --cut-fg: var(--space); --cut-line: var(--space); --focus: var(--space); }
     /* Con la composición invertida la diagonal deja el menú sobre el blanco */
-    :global(html.svc-flip.nav-dark) .nav__link { color: #6a6968; --focus: var(--space); }
-    :global(html.svc-flip.nav-dark) .nav__link:is(:hover, [aria-current='true']) { color: var(--space); }
+    :global(html:is(.svc-flip, .in-room).nav-dark) .nav__link { color: #6a6968; --focus: var(--space); }
+    :global(html:is(.svc-flip, .in-room).nav-dark) .nav__link:is(:hover, [aria-current='true']) { color: var(--space); }
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -192,8 +192,10 @@ const links = [
   const check = () => {
     if (root.matches('.bridge, .sealing')) return;
     const [services, room] = [under('servicios'), under('proceso')];
-    // El proceso abre como el último servicio, con el menú sobre blanco; al irse, la roca se ensancha y lo alcanza.
+    // El proceso abre con el menú sobre blanco; al irse, la roca se ensancha y lo alcanza.
     root.classList.toggle('nav-dark', services || (room && contact.getBoundingClientRect().top > innerHeight * 0.42));
+    // En El proceso el menú cae en la sala, como en los servicios con la composición invertida.
+    root.classList.toggle('in-room', room);
     // En Contacto, en ancho, el botón de sonido cae en la sala.
     root.classList.toggle('on-light', services || room || (split.matches && under('contacto')));
     // Hacia el pie la cabecera, que ahí es transparente, sube con la página: no se monta sobre el titular.

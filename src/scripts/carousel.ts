@@ -9,7 +9,7 @@ export interface SvcChange {
   index: number;
   kind: Kind;
   screen: string;
-  /** Soporte de mesa que acompaña al móvil, si el servicio lo lleva. */
+  /** Soporte de mesa o tarjeta que acompaña al dispositivo, si el servicio lo lleva. */
   stand?: string;
   dir: 1 | -1;
   reason: 'slide' | 'device' | 'init';
@@ -28,13 +28,16 @@ if (root) {
   const link = root.querySelector<HTMLAnchorElement>('[data-device-link]')!;
   const shots = [...root.querySelectorAll<HTMLElement>('[data-shot]')];
 
-  // «Ver maqueta» acompaña al ratón; con teclado se queda en el centro.
-  link.addEventListener('pointermove', (e) => {
-    const r = link.getBoundingClientRect();
-    link.style.setProperty('--mx', `${e.clientX - r.left}px`);
-    link.style.setProperty('--my', `${e.clientY - r.top}px`);
-  });
-  link.addEventListener('pointerleave', () => ['--mx', '--my'].forEach((v) => link.style.removeProperty(v)));
+  // «Ver maqueta» y «Girar» acompañan al ratón; con teclado se quedan en el centro.
+  for (const el of [link, root.querySelector<HTMLElement>('[data-card-turn]')!]) {
+    const half = el === link ? 0 : 48; // la tarjeta está pegada al borde: el rótulo no se sale de la ventana
+    el.addEventListener('pointermove', (e) => {
+      const r = el.getBoundingClientRect();
+      el.style.setProperty('--mx', `${Math.max(half, Math.min(r.width - half, e.clientX - r.left))}px`);
+      el.style.setProperty('--my', `${e.clientY - r.top}px`);
+    });
+    el.addEventListener('pointerleave', () => ['--mx', '--my'].forEach((v) => el.style.removeProperty(v)));
+  }
 
   let index = 0;
   let wanted: Kind = wantsPhone ? 'ph' : 'pc'; // preferencia del usuario; se mantiene entre servicios que la admiten

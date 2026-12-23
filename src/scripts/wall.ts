@@ -1,7 +1,7 @@
 /**
  * Muro de Contacto, y el de «El proceso» mientras no hay escena 3D: la misma piedra rota por el rayo que en Servicios
  * (three/room.ts), vista de frente y con su canto. Es un sombreador en un lienzo propio que solo se dibuja al cambiar de
- * tamaño. Sin WebGL queda el mismo corte hecho con CSS.
+ * tamaño o, en Contacto, al mover el ratón: la piedra lo sigue como en las demás pantallas. Sin WebGL queda el mismo corte hecho con CSS.
  */
 import { split } from './split';
 
@@ -15,6 +15,7 @@ const FRAG = /* glsl */ `
   uniform vec2 uRes, uCut[4], uEye; // px CSS
   uniform float uPx, uBack; // uBack: tamaño del fondo del corte respecto a la cara, visto desde el ojo
   uniform vec2 uFar; // hacia el lado macizo
+  uniform vec2 uShift; // lo que se ha movido la cara: la mancha de la piedra va con ella
   float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   float noise(vec2 p) {
     vec2 i = floor(p), f = fract(p); f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
@@ -50,7 +51,7 @@ const FRAG = /* glsl */ `
     float face = clamp(0.5 + (odd > 0.5 ? -near : near) * uPx, 0.0, 1.0);
     float side = clamp((k - uBack) * reach * uPx + 0.5, 0.0, 1.0);
 
-    vec2 q = p / 105.0;
+    vec2 q = (p - uShift) / 105.0;
     float dist = near / 105.0;
     float smoke = smoothstep(0.25, 0.8, rough(q * 5.0));
     float glow = exp(-dist / 0.03) * 0.42 + exp(-dist / 0.42) * 0.14 * smoke + exp(-dist / 0.9) * 0.035;
@@ -68,6 +69,21 @@ const FRAG = /* glsl */ `
   }`;
 
 const drawings = new Map<HTMLElement, () => void>();
+
+/** Lo que el ratón aparta el ojo (px), como en three/room.ts: hasta 0,7 × 0,4 unidades, con 5,98 en el alto de la ventana.
+ * De lado, algo menos que allí: el formulario está pegado al corte. */
+const eye = [0, 0];
+const mouse = [0, 0];
+const VIEW = 5.984;
+/** Fracción de ese movimiento que se nota en la cara del muro, por estar detrás del plano de la página (FRONT y DIST allí). */
+const NEAR = 1.7 / 13.7;
+let whole = false;
+/** Entrando desde «El proceso» está quieta, para casar con el muro de esa sección; ya encajada, sigue al ratón del todo. */
+const follow = () => {
+  if (whole || !contact) return 1;
+  const t = Math.min(1, Math.max(0, 1 - contact.getBoundingClientRect().top / (innerHeight * 0.4)));
+  return t * t * (3 - 2 * t);
+};
 
 function start(host: HTMLElement) {
   const view = host.querySelector('canvas')!;
@@ -89,7 +105,7 @@ function start(host: HTMLElement) {
   gl.enableVertexAttribArray(0);
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   const u = (name: string) => gl.getUniformLocation(program, name);
-  const at = { res: u('uRes'), cut: u('uCut'), eye: u('uEye'), px: u('uPx'), back: u('uBack'), far: u('uFar') };
+  const at = { res: u('uRes'), cut: u('uCut'), eye: u('uEye'), px: u('uPx'), back: u('uBack'), far: u('uFar'), shift: u('uShift') };
 
   host.classList.add('has-stone');
   view.addEventListener('webglcontextlost', () => {
@@ -110,11 +126,16 @@ function start(host: HTMLElement) {
     const beyond = (a: number[], b: number[]) => [a[0] + (a[0] - b[0]) * 0.6, a[1] + (a[1] - b[1]) * 0.6];
     const [first, last] = [beyond(cut[0], cut[1]), beyond(cut[3], cut[2])];
     [cut[0], cut[3]] = [first, last];
+    // Al moverse el ojo, la cara se desplaza un poco y su canto se ve más o menos.
+    const [ex, ey] = host === wall ? eye.map((v) => v * follow()) : [0, 0];
+    const shift = [ex * NEAR, ey * NEAR];
+    for (const c of cut) for (const k of [0, 1]) c[k] += shift[k];
     gl.viewport(0, 0, bw, bh);
     gl.uniform2f(at.res, bw, bh);
     gl.uniform2fv(at.cut, new Float32Array(cut.flat()));
-    if (split.matches) gl.uniform2f(at.eye, w * 0.82, h * 0.5);
-    else gl.uniform2f(at.eye, w * 0.5, h * 1.6);
+    if (split.matches) gl.uniform2f(at.eye, w * 0.82 + ex, h * 0.5 + ey);
+    else gl.uniform2f(at.eye, w * 0.5 + ex, h * 1.6 + ey);
+    gl.uniform2f(at.shift, shift[0], shift[1]);
     gl.uniform2f(at.far, split.matches ? -1 : 0.0001, split.matches ? 0.0001 : -1);
     gl.uniform1f(at.back, split.matches ? 0.93 : 0.955);
     gl.uniform1f(at.px, px);
@@ -130,7 +151,10 @@ document.querySelectorAll<HTMLElement>('[data-wall]').forEach(start);
 export function stoneCanvas() {
   const draw = wall && drawings.get(wall);
   if (!draw) return;
+  // Si aún no está a la vista, como quedará al llegar.
+  whole = contact!.getBoundingClientRect().top >= innerHeight || contact!.getBoundingClientRect().bottom <= 0;
   draw();
+  whole = false;
   return wall.querySelector('canvas')!;
 }
 
@@ -148,4 +172,48 @@ if (wall && contact && document.documentElement.classList.contains('motion')) {
   addEventListener('scroll', place, { passive: true });
   addEventListener('resize', place);
   place();
+}
+
+// La piedra sigue al ratón. Solo se dibuja mientras se mueve y Contacto (o el pie, que se apoya en ella) está a la vista.
+if (wall && contact && drawings.has(wall) && document.documentElement.classList.contains('motion')) {
+  let running = 0;
+  let last = 0;
+  let seen = false;
+  let drawn = '';
+  const goal = () => [mouse[0] * 0.7, mouse[1] * 0.4].map((v) => (v * innerHeight) / VIEW);
+  const tick = (now: number) => {
+    const dt = Math.min(0.25, (now - last) / 1000);
+    last = now;
+    const to = goal();
+    let far = 0;
+    for (const k of [0, 1]) {
+      eye[k] += (to[k] - eye[k]) * (1 - Math.exp(-3 * dt));
+      far = Math.max(far, Math.abs(to[k] - eye[k]));
+    }
+    const state = eye.map((v) => (v * follow()).toFixed(1)).join();
+    if (state !== drawn) drawings.get(wall)?.();
+    drawn = state;
+    running = seen && far > 0.3 ? requestAnimationFrame(tick) : 0;
+  };
+  const wake = () => {
+    if (running || !seen) return;
+    last = performance.now();
+    running = requestAnimationFrame(tick);
+  };
+  addEventListener(
+    'pointermove',
+    (e) => {
+      if (e.pointerType !== 'mouse') return;
+      mouse[0] = (e.clientX / innerWidth) * 2 - 1;
+      mouse[1] = (e.clientY / innerHeight) * 2 - 1;
+      if (seen) wake();
+      else [eye[0], eye[1]] = goal();
+    },
+    { passive: true },
+  );
+  addEventListener('scroll', wake, { passive: true });
+  new IntersectionObserver(([e]) => {
+    seen = e.isIntersecting;
+    wake();
+  }).observe(wall);
 }

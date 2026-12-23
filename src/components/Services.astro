@@ -41,6 +41,17 @@ const services = [
     clips: true,
     stand: 'soporte-resenas',
   },
+  {
+    id: 'portfolio',
+    title: 'Tu portfolio personal en tarjetas de negocio',
+    long: true,
+    text: 'Das tu tarjeta, acercan el móvil y se abre tu portfolio.',
+    points: ['Tarjetas con NFC, impresas por las dos caras', 'Tu portfolio, a tu medida: en el móvil y en el PC', 'Actualízalo cuando quieras: la tarjeta sigue sirviendo'],
+    screens: { pc: 'portfolio-pc', ph: 'portfolio-ph' },
+    clips: true,
+    // Tarjeta con anverso y reverso, junto al dispositivo (three/card.ts). Diseño: tools/stands/card.html.
+    stand: 'tarjeta',
+  },
 ] as const;
 ---
 <section class="section svc" id="servicios" aria-labelledby="servicios-title" style={`--steps:${services.length}`}>
@@ -55,7 +66,7 @@ const services = [
     <div class="carousel" data-carousel role="group" aria-roledescription="carrusel" aria-label="Servicios">
       {services.map((s, i) => (
         <article
-          class:list={['slide', { 'is-active': i === 0, 'slide--flip': i % 2 === 1 }]}
+          class:list={['slide', { 'is-active': i === 0, 'slide--flip': i % 2 === 1, 'slide--long': 'long' in s }]}
           data-slide
           data-id={s.id}
           data-pc={'pc' in s.screens ? s.screens.pc : ''}
@@ -99,6 +110,10 @@ const services = [
             <!-- Sigue al ratón sobre el dispositivo (scripts/carousel.ts) -->
             <span class="peek" aria-hidden="true">Ver maqueta <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.500 11.500 11.500 4.500M5.500 4.500h6v6" /></svg></span>
           </a>
+          <!-- Encima de la tarjeta 3D, que la coloca devices.ts: al pulsarla se da la vuelta -->
+          <button class="card-turn" type="button" data-card-turn hidden aria-label="Girar la tarjeta">
+            <span class="peek" aria-hidden="true">Girar <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13.500 8a5.500 5.500 0 1 1-1.700-4M13.500 1.500V4.500h-3" /></svg></span>
+          </button>
         </figure>
 
         <div class="carousel__controls">
@@ -152,6 +167,8 @@ const services = [
     font: var(--title-weight) clamp(2rem, 10.6vw, 5rem) / 0.95 var(--font-display); font-stretch: var(--title-stretch);
     letter-spacing: -0.005em; text-transform: uppercase; text-wrap: balance;
   }
+  /* Un título largo ocupa lo mismo que los demás: más renglones, más pequeños */
+  .slide--long .slide__title { font-size: clamp(1.4rem, 7.1vw, 3.5rem); }
   .slide__text { margin-top: 0.5rem; max-width: 20rem; font-weight: 500; font-size: 1.0625rem; line-height: 1.3; text-wrap: pretty; }
 
   /* Ventajas y botón: solo donde sobra sitio (pantallas anchas y sin JS); en estrechas manda el dispositivo */
@@ -164,7 +181,7 @@ const services = [
   }
   .slide__cta { margin-top: 1.75rem; --btn-bg: var(--text); --btn-fg: var(--space); --btn-line: var(--text); --cut-bg: var(--space); --cut-fg: var(--text); --cut-line: rgb(255 255 255 / 0.5); }
 
-  /* Con JS solo se ve la diapositiva activa; sin JS se listan las cuatro */
+  /* Con JS solo se ve la diapositiva activa; sin JS se listan todas */
   :global(html.js) .slide > * {
     opacity: 0; visibility: hidden; transform: translateX(calc(var(--dir, 1) * min(2rem, var(--gutter) * 0.8)));
     transition: opacity var(--t-content) var(--ease), transform 520ms var(--ease), visibility 0s linear var(--t-content);
@@ -183,7 +200,7 @@ const services = [
     touch-action: pan-y; -webkit-user-select: none; user-select: none;
   }
   .device:global(.is-live) { cursor: grab; }
-  .device:global(.is-dragging), .device:global(.is-dragging) .device__link { cursor: grabbing; }
+  .device:global(.is-dragging), .device:global(.is-dragging) :is(.device__link, .card-turn) { cursor: grabbing; }
 
   /* Zona pulsable sobre el dispositivo; con 3D, devices.ts le da su tamaño exacto */
   .device__link {
@@ -192,7 +209,11 @@ const services = [
     border-radius: 1rem; cursor: pointer; -webkit-tap-highlight-color: transparent;
   }
   .device[data-kind='ph'] .device__link { width: var(--ph-w, auto); height: var(--ph-h, 100%); max-width: 100%; aspect-ratio: 540 / 1177; }
-  .device__link[hidden] { display: none; }
+  .card-turn {
+    position: absolute; translate: -50% -50%; padding: 0; border: 0; border-radius: 0.5rem; background: none;
+    cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  :is(.device__link, .card-turn)[hidden] { display: none; }
   .peek {
     position: absolute; left: var(--mx, 50%); top: var(--my, 50%); translate: -50% calc(-100% - 1rem);
     display: inline-flex; align-items: center; gap: 0.5rem; width: max-content; padding: 0.75rem 1.125rem; border-radius: var(--radius-pill);
@@ -201,8 +222,8 @@ const services = [
     opacity: 0; scale: 0.8; transform-origin: 50% 100%;
     transition: opacity var(--t-micro) linear, scale var(--t-content) var(--ease);
   }
-  @media (hover: hover) { .device__link:hover .peek { opacity: 1; scale: 1; } }
-  .device__link:focus-visible .peek { opacity: 1; scale: 1; }
+  @media (hover: hover) { :is(.device__link, .card-turn):hover .peek { opacity: 1; scale: 1; } }
+  :is(.device__link, .card-turn):focus-visible .peek { opacity: 1; scale: 1; }
   /* Al girarlo no estorba; durante el paso desde la portada aún no toca */
   .device:global(.is-dragging) .peek, :global(html:is(.bridge, .sealing)) .peek { opacity: 0 !important; scale: 0.8; }
 
@@ -289,6 +310,7 @@ const services = [
     @keyframes more-a { 0%, 55% { opacity: 0; } }
     @keyframes more-b { 0%, 55% { opacity: 0; } }
     .slide__title { font-size: clamp(3.5rem, min(8.4vw, 15svh), 11rem); }
+    .slide--long .slide__title { font-size: clamp(2.5rem, min(5.4vw, 10.5svh), 7.25rem); }
     .slide__text { margin-top: 1.125rem; max-width: 23em; font-size: clamp(1.125rem, 1.5vw, 1.625rem); }
     .slide__points { margin-top: clamp(1rem, 3svh, 2.25rem); gap: clamp(0.375rem, 1.1svh, 0.75rem); font-size: clamp(1rem, 1.15vw, 1.25rem); }
     .slide__points { max-width: calc(40vw - var(--gutter)); }
@@ -311,6 +333,9 @@ const services = [
       transform: translateY(max(0px, calc(3.5rem + var(--dev-y, 50%) - var(--dev-h, 0px) / 2 - 3.75rem)));
       transition: transform 600ms var(--ease);
     }
+    /* Con la tarjeta al lado el conjunto es más ancho y el dispositivo queda más cerca del muro */
+    .device[data-stand='tarjeta'] ~ .carousel__controls { padding-left: 10vw; }
+    .device[data-stand='tarjeta'][data-kind='ph'] ~ .carousel__controls { padding-left: 15vw; }
     .toggle { pointer-events: auto; }
     :global(html.js.svc-flip) .carousel__stage { right: auto; left: 0; --focus: var(--text); }
     :global(html.svc-flip) .carousel__controls { padding-left: 0; --ink: var(--text); --dim: var(--text-3); --knob: var(--space); }
@@ -319,6 +344,7 @@ const services = [
   /* Pantallas anchas y bajas: algo más compacto, para que quepa «Scroll para ver más» bajo el botón */
   @media (min-width: 56rem) and (min-aspect-ratio: 5/4) and (max-height: 47rem) {
     .slide__title { font-size: clamp(3rem, min(8.4vw, 13svh), 11rem); }
+    .slide--long .slide__title { font-size: clamp(2.25rem, min(5.4vw, 9svh), 7.25rem); }
     .more { min-height: 2rem; bottom: 0.375rem; }
   }
 
