@@ -1,8 +1,11 @@
 ---
 import { WHATSAPP, WHATSAPP_TEXT } from '../site';
-// Sin proveedor de envío todavía: al definir PUBLIC_FORM_ENDPOINT el formulario hace POST (JSON) a esa URL.
+import { supabaseTarget } from '../lib/submit';
+// Envío por Web3Forms (email) y Supabase (app de gestión); sus claves son públicas. Ver scripts/contact.ts.
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
-const endpoint = import.meta.env.PUBLIC_FORM_ENDPOINT ?? '';
+const connected = Boolean(
+  import.meta.env.PUBLIC_WEB3FORMS_ACCESS_KEY || supabaseTarget(import.meta.env.PUBLIC_SUPABASE_URL, import.meta.env.PUBLIC_SUPABASE_ANON_KEY),
+);
 const whatsapp = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(WHATSAPP_TEXT)}`;
 const services = [
   { value: 'web', label: 'Página web para mi negocio' },
@@ -35,7 +38,7 @@ const services = [
     </div>
 
     <div class="contact__room">
-    <form class="form" data-form data-endpoint={endpoint} novalidate>
+    <form class="form" data-form novalidate>
       <div class="field">
         <label for="f-nombre">Nombre</label>
         <input id="f-nombre" name="nombre" type="text" autocomplete="name" required maxlength="80" aria-describedby="e-nombre" />
@@ -62,6 +65,13 @@ const services = [
         <textarea id="f-mensaje" name="mensaje" rows="5" required minlength="10" maxlength="2000" aria-describedby="e-mensaje"></textarea>
         <p class="field__error" id="e-mensaje" data-error-for="mensaje"></p>
       </div>
+      <div class="field">
+        <div class="consent">
+          <input id="f-privacidad" name="privacidad" type="checkbox" required aria-describedby="e-privacidad" />
+          <label for="f-privacidad">He leído y acepto la <a href={`${base}privacidad/`} target="_blank" rel="noopener">política de privacidad</a>.</label>
+        </div>
+        <p class="field__error" id="e-privacidad" data-error-for="privacidad"></p>
+      </div>
       <!-- Trampa para bots: los usuarios no ven ni alcanzan este campo -->
       <div class="hp" aria-hidden="true">
         <label for="f-web">No rellenes este campo</label>
@@ -72,7 +82,7 @@ const services = [
         <span class="form__label">Enviar solicitud</span>
         <svg class="form__check" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="1" d="m6 12.500 4 4L18 8" /></svg>
       </button>
-      {!endpoint && <p class="form__note">El envío aún no está conectado: el formulario valida los datos, pero la solicitud no se envía.</p>}
+      {!connected && <p class="form__note">El envío aún no está conectado: el formulario valida los datos, pero la solicitud no se envía.</p>}
       <p class="form__status" role="status" aria-live="polite" data-status></p>
     </form>
 
@@ -95,7 +105,9 @@ const services = [
     <p>Más clientes para tu negocio.</p>
   </div>
   <div class="footer__side">
-    <p class="footer__legal">© {new Date().getFullYear()} cLoak Studios</p>
+    <p class="footer__legal">
+      © {new Date().getFullYear()} cLoak Studios · <a href={`${base}aviso-legal/`}>Aviso legal</a> · <a href={`${base}privacidad/`}>Privacidad</a>
+    </p>
   </div>
 </footer>
 
@@ -167,6 +179,14 @@ const services = [
   }
   .field__error { margin-top: 0.25rem; color: var(--danger); font-size: var(--fs-small); line-height: 1.35; }
   .field__error:empty { display: none; }
+
+  /* Decorativo: no debe quedarse con los clics del formulario */
+  .wall { pointer-events: none; }
+  .consent { display: flex; align-items: center; gap: 0.625rem; }
+  .consent input { flex: none; width: 1.25rem; height: 1.25rem; margin: 0; accent-color: currentColor; }
+  .consent input:focus-visible { outline: 2px solid var(--space); outline-offset: 2px; box-shadow: none; }
+  .consent label { margin: 0; }
+  .consent a, .footer__legal a { color: inherit; text-decoration: underline; text-underline-offset: 0.2em; }
 
   .hp { position: absolute; left: -200vw; width: 1px; height: 1px; overflow: hidden; }
 

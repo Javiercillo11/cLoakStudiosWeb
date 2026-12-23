@@ -80,7 +80,10 @@ async function lettering(section: HTMLElement, top: number) {
       el.textContent = value;
       el.style.height = `${fields[i].offsetHeight}px`;
     } else if (el instanceof HTMLSelectElement) [...el.options].forEach((o) => o.toggleAttribute('selected', o.value === value));
-    else el.setAttribute('value', value);
+    else {
+      el.setAttribute('value', value);
+      el.toggleAttribute('checked', (fields[i] as HTMLInputElement).checked);
+    }
   });
   // La roca se pinta aparte. Y nada a medio entrar: se ve como cuando ya se ha llegado.
   copy.querySelector('[data-wall]')!.remove();

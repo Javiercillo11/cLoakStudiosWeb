@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 import { trackErrors } from './helpers';
 
 test.describe('contacto', () => {
@@ -11,7 +11,7 @@ test.describe('contacto', () => {
     await expect(page.locator('[data-error-for="nombre"]')).toHaveText('Escribe tu nombre.');
     await expect(page.locator('[data-error-for="email"]')).toContainText('Escribe tu email');
     await expect(page.locator('[data-error-for="servicio"]')).toHaveText('Elige el servicio que te interesa.');
-    await expect(page.locator('[data-status]')).toHaveText('Hay 4 campos por revisar.');
+    await expect(page.locator('[data-status]')).toHaveText('Hay 5 campos por revisar.');
     await expect(page.getByLabel('Nombre')).toBeFocused();
     await expect(page.getByLabel('Nombre')).toHaveAttribute('aria-invalid', 'true');
 
@@ -41,20 +41,78 @@ test.describe('contacto', () => {
     await expect(option.nth(1)).toBeHidden();
   });
 
-  test('valida, confirma el envío y permite enviar otra solicitud', async ({ page }) => {
+  /** Intercepta los dos destinos (nada sale a la red) y devuelve lo que se habría enviado. */
+  async function mockSend(page: Page, email: number, app: number) {
+    const sent: Record<string, any> = {};
+    const reply = (key: string, status: number, body: object) => async (route: Route) => {
+      if (route.request().method() === 'POST') sent[key] = route.request().postDataJSON();
+      await route.fulfill({ status, json: status === 200 ? body : {}, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } });
+    };
+    await page.route('https://api.web3forms.com/**', reply('email', email, { success: true }));
+    await page.route('https://supabase.test/**', reply('app', app, { ok: true }));
+    return sent;
+  }
+
+  async function fillForm(page: Page) {
     await page.getByLabel('Nombre').fill('Ana Ruiz');
     await page.getByLabel('Email').fill('ana@ejemplo.com');
     await page.getByLabel('Servicio', { exact: true }).selectOption('carta');
     await page.getByLabel('Mensaje').fill('Quiero una carta digital para mi restaurante.');
+    await page.getByLabel('He leído y acepto').check();
+    await page.waitForTimeout(2600); // antes de 2,5 s se toma por un bot
+  }
+
+  test('envía la solicitud por email y a la app, y permite enviar otra', async ({ page }) => {
+    const sent = await mockSend(page, 200, 200);
+    await fillForm(page);
     await page.getByRole('button', { name: 'Enviar solicitud' }).click();
 
     const done = page.locator('[data-done]');
     await expect(done).toBeVisible();
+    await expect(done).toContainText('Solicitud enviada');
     await expect(done).toBeFocused();
     await expect(page.locator('[data-form]')).toBeHidden();
+    expect(sent.email).toMatchObject({ access_key: 'clave-de-prueba', name: 'Ana Ruiz', email: 'ana@ejemplo.com', Servicio: 'Carta digital con QR' });
+    expect(sent.app).toEqual({
+      p_service: 'otro',
+      p_name: 'Ana Ruiz',
+      p_email: 'ana@ejemplo.com',
+      p_message: 'Quiero una carta digital para mi restaurante.',
+      p_details: [{ label: 'Servicio', value: 'Carta digital con QR' }],
+    });
     await done.getByRole('button', { name: 'Enviar otra solicitud' }).click();
     await expect(page.getByLabel('Nombre')).toBeFocused();
     await expect(page.getByLabel('Nombre')).toHaveValue('');
+  });
+
+  test('basta con que funcione un canal; si fallan los dos, lo dice y conserva lo escrito', async ({ page }) => {
+    await mockSend(page, 500, 500);
+    await fillForm(page);
+    await page.getByRole('button', { name: 'Enviar solicitud' }).click();
+    await expect(page.locator('[data-status]')).toContainText('No se ha podido enviar');
+    await expect(page.getByLabel('Nombre')).toHaveValue('Ana Ruiz');
+    await page.unrouteAll();
+    await mockSend(page, 500, 200);
+    await page.getByRole('button', { name: 'Enviar solicitud' }).click();
+    await expect(page.locator('[data-done]')).toBeVisible();
+  });
+
+  test('el muro no tapa ningún campo al ratón', async ({ page }) => {
+    await expect(page.locator('[data-form]')).toHaveClass(/is-in/);
+    for (const id of ['nombre', 'email', 'servicio', 'mensaje', 'privacidad']) await page.locator(`#f-${id}`).click({ trial: true });
+    await page.locator('label[for="f-privacidad"]').click({ position: { x: 5, y: 5 } });
+    await expect(page.locator('#f-privacidad')).toBeChecked();
+  });
+
+  test('WhatsApp abre el chat con el mensaje escrito y las páginas legales existen', async ({ page, request }) => {
+    const href = await page.getByRole('link', { name: 'WhatsApp' }).getAttribute('href');
+    const url = new URL(href!);
+    expect(url.origin + url.pathname).toBe('https://wa.me/34678494955');
+    expect(url.searchParams.get('text')).toBe('¡Hola! Quería pedir más información para mi proyecto.');
+    for (const name of ['Aviso legal', 'Privacidad']) {
+      const link = await page.locator('.footer').getByRole('link', { name }).getAttribute('href');
+      expect((await request.get(link!)).status()).toBe(200);
+    }
   });
 
   test('en ancho, el muro sigue de una pieza desde El proceso hasta el final del pie', async ({ page }) => {

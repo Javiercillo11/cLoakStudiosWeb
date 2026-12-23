@@ -1,6 +1,48 @@
 // Formulario de contacto: validación con mensajes de texto, protección contra
 // spam (campo trampa + tiempo mínimo) y confirmación de envío.
+import { submitContact, supabaseTarget } from '../lib/submit';
 import './wall';
+
+const accessKey = import.meta.env.PUBLIC_WEB3FORMS_ACCESS_KEY ?? '';
+const supabase = supabaseTarget(import.meta.env.PUBLIC_SUPABASE_URL, import.meta.env.PUBLIC_SUPABASE_ANON_KEY);
+const connected = Boolean(accessKey || supabase);
+
+// La app solo admite web, app, qr y otro, y «qr» exige el nombre del negocio, que aquí no se pide:
+// carta y reseñas entran como «otro», con el servicio elegido en los detalles.
+const LEAD_SERVICE: Record<string, string> = { web: 'web', gestion: 'app' };
+
+function send(data: Record<string, string>, service: string) {
+  const [name, email, message] = [data.nombre.trim(), data.email.trim().toLowerCase(), data.mensaje.trim()];
+  return submitContact(
+    {
+      web3forms: accessKey
+        ? {
+            access_key: accessKey,
+            subject: `Nueva solicitud desde cLoak Studios — ${service}`,
+            from_name: 'Web cLoak Studios',
+            Servicio: service,
+            name,
+            email,
+            'Descripción del proyecto': message,
+            'Privacidad aceptada': 'Sí',
+          }
+        : undefined,
+      supabase: supabase
+        ? {
+            ...supabase,
+            args: {
+              p_service: LEAD_SERVICE[data.servicio] ?? 'otro',
+              p_name: name,
+              p_email: email,
+              p_message: message,
+              p_details: [{ label: 'Servicio', value: service }],
+            },
+          }
+        : undefined,
+    },
+    'live',
+  );
+}
 
 const form = document.querySelector<HTMLFormElement>('[data-form]');
 const done = document.querySelector<HTMLElement>('[data-done]');
@@ -9,21 +51,23 @@ if (form && done) {
   const status = form.querySelector<HTMLElement>('[data-status]')!;
   const submit = form.querySelector<HTMLButtonElement>('[type=submit]')!;
   const loadedAt = Date.now();
-  const fields = ['nombre', 'email', 'servicio', 'mensaje'] as const;
+  const fields = ['nombre', 'email', 'servicio', 'mensaje', 'privacidad'] as const;
   type Field = (typeof fields)[number];
   const control = (n: Field) => form.elements.namedItem(n) as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 
   const rules: Record<Field, (v: string) => string> = {
     nombre: (v) => (v.length < 2 ? 'Escribe tu nombre.' : ''),
     email: (v) =>
-      !v ? 'Escribe tu email para poder responderte.' : /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) ? '' : 'Revisa el email: debe tener un formato como nombre@dominio.com.',
+      !v ? 'Escribe tu email para poder responderte.' : /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)*\.[^\s@.]{2,}$/.test(v) ? '' : 'Revisa el email: debe tener un formato como nombre@dominio.com.',
     servicio: (v) => (v ? '' : 'Elige el servicio que te interesa.'),
     mensaje: (v) => (v.length < 10 ? 'Cuéntanos un poco más: al menos 10 caracteres.' : ''),
+    privacidad: (v) => (v ? '' : 'Acepta la política de privacidad para enviar la solicitud.'),
   };
 
   function validate(name: Field) {
     const el = control(name);
-    const msg = rules[name](el.value.trim());
+    const value = el instanceof HTMLInputElement && el.type === 'checkbox' ? (el.checked ? 'on' : '') : el.value.trim();
+    const msg = rules[name](value);
     form!.querySelector<HTMLElement>(`[data-error-for="${name}"]`)!.textContent = msg;
     if (msg) el.setAttribute('aria-invalid', 'true');
     else el.removeAttribute('aria-invalid');
@@ -49,22 +93,19 @@ if (form && done) {
     const data = Object.fromEntries(new FormData(form).entries()) as Record<string, string>;
     // Un bot rellena el campo oculto o envía al instante: se descarta en silencio.
     const spam = Boolean(data.web) || Date.now() - loadedAt < 2500;
-    const endpoint = form.dataset.endpoint;
 
     submit.disabled = true;
     status.dataset.kind = 'info';
     status.textContent = 'Enviando…';
     try {
-      if (endpoint && !spam) {
-        const { web: _trap, ...payload } = data;
-        const res = await fetch(endpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify(payload),
-        });
-        if (!res.ok) throw new Error(String(res.status));
+      if (connected && !spam) {
+        const service = (control('servicio') as HTMLSelectElement).selectedOptions[0].text;
+        const result = await send(data, service);
+        // Basta con que llegue por uno de los dos canales; el fallo del otro queda en la consola.
+        if (!result.ok) throw new Error(result.detail ?? result.reason);
+        if (!result.test && result.failed) console.warn('Un canal de envío ha fallado:', result.failed);
       }
-      if (!endpoint) {
+      if (!connected) {
         // Envío aún sin conectar: se confirma la validación sin fingir una entrega.
         done.querySelector('[data-done-title]')!.textContent = 'Formulario validado';
         done.querySelector('[data-done-text]')!.textContent =
@@ -82,9 +123,10 @@ if (form && done) {
       submit.style.removeProperty('width');
       done.focus();
       status.textContent = '';
-    } catch {
+    } catch (err) {
+      console.warn('Solicitud no enviada:', err);
       status.dataset.kind = 'error';
-      status.textContent = 'No se ha podido enviar. Comprueba tu conexión y vuelve a intentarlo.';
+      status.textContent = 'No se ha podido enviar. Vuelve a intentarlo o escríbenos por WhatsApp.';
     } finally {
       submit.disabled = false;
     }

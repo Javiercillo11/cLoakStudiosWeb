@@ -40,8 +40,9 @@ De Servicios a «El proceso» va atado al scroll (`seal` en `devices.ts`): los o
 
 Los pasos anteriores son los del scroll (y las teclas). Los botones y enlaces que llevan a otra sección usan siempre el dispositivo (`scripts/travel.ts`, `depart` y `turn` en `devices.ts`): la sección se aleja hasta su pantalla, se cierra a oscuras y se abre con la de destino, en la que se entra. Hacia Servicios sigue el mismo paso que desde la portada. Sin WebGL, los botones hacen el salto con scroll.
 
-## Pendiente de configurar
+## Configuración
 
-- **WhatsApp**: pon el número en `src/site.ts`. Sin él, el botón solo sale en desarrollo.
-- **Formulario**: define `PUBLIC_FORM_ENDPOINT` (URL que acepte POST JSON) para activar el envío. Sin ella valida y muestra un aviso de que el envío no está conectado.
+- **WhatsApp**: número y mensaje en `src/site.ts`.
+- **Formulario**: envía por Web3Forms (email) y Supabase (`submit_lead`, app de gestión) con las variables del repositorio `PUBLIC_WEB3FORMS_ACCESS_KEY`, `PUBLIC_SUPABASE_URL` y `PUBLIC_SUPABASE_ANON_KEY`. Sin ellas valida y avisa de que el envío no está conectado.
+- **Páginas legales**: `public/privacidad/` y `public/aviso-legal/`.
 - **Dominio**: publicado en `cloakstudios.app` (`site` y `base` en `astro.config.mjs`, y `public/CNAME`).
