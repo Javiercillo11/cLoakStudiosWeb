@@ -7,3 +7,11 @@ playwright-report/
 .impeccable/mocks/
 *.blend1
 .DS_Store
+
+# Claves locales
+.env
+
+# Restos locales de la web anterior (espiral)
+/assets-src/
+/media/
+/shots/
