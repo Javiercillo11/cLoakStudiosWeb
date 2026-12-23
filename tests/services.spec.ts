@@ -299,7 +299,9 @@ test.describe('servicios', () => {
     await page.evaluate(() => document.getElementById('contacto')!.scrollIntoView());
     await expect(link).toHaveCSS('color', 'rgb(167, 166, 166)', { timeout: 15_000 });
     await expect(btn).toHaveCSS('background-color', 'rgb(5, 5, 5)');
-    // Empieza encendido; se apaga y se recuerda.
+    // Sin ningún gesto aún no suena. El primer clic lo enciende; el segundo lo apaga y se recuerda.
+    await expect(btn).toHaveAttribute('aria-pressed', 'false');
+    await btn.click();
     await expect(btn).toHaveAttribute('aria-pressed', 'true');
     await btn.click();
     await expect(btn).toHaveAttribute('aria-pressed', 'false');

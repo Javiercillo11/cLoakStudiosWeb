@@ -29,6 +29,28 @@ test.describe('portada', () => {
     });
   }
 
+  test('el sonido solo pone «On» cuando suena, y arranca con un clic en el botón o en la página', async ({ playwright, baseURL }) => {
+    // Como en un navegador normal: sin un gesto no se puede reproducir audio.
+    const browser = await playwright.chromium.launch({ args: ['--autoplay-policy=document-user-activation-required'] });
+    for (const target of ['[data-sound]', 'h1']) {
+      const page = await (await browser.newContext({ baseURL })).newPage();
+      await page.goto('./');
+      const btn = page.locator('[data-sound]');
+      await page.waitForTimeout(800);
+      await expect(btn).toHaveAttribute('aria-pressed', 'false');
+      await page.locator(target).click();
+      await expect(btn).toHaveAttribute('aria-pressed', 'true');
+      await expect(btn.locator('[data-sound-state]')).toHaveText('On');
+      await page.waitForTimeout(500);
+      await expect(btn).toHaveAttribute('aria-pressed', 'true');
+      await btn.click();
+      await expect(btn).toHaveAttribute('aria-pressed', 'false');
+      await btn.click();
+      await expect(btn).toHaveAttribute('aria-pressed', 'true');
+    }
+    await browser.close();
+  });
+
   test('el menú está en la portada y no hay lámpara en ninguna sección', async ({ page }) => {
     await page.goto('./');
     const nav = page.getByRole('navigation', { name: 'Secciones' });

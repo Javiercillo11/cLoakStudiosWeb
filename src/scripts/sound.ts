@@ -1,7 +1,7 @@
 // Hilo musical. El botón y la base de Web Audio vienen del portfolio (github.com/Javiercillo11/portfolio, ui/Sound.js
 // y ui/Corner.js); la música es propia de esta web: electrónica oscura con pulso, sintetizada, sin archivos.
 // Bajo a corcheas, bombo suave, platillo a contratiempo y acordes con eco. Los hilos del botón laten con lo que suena.
-// Empieza en silencio y recuerda la elección.
+// Arranca con el primer gesto en la página (antes el navegador no la deja sonar) y recuerda la elección.
 import { split } from './split';
 
 const VOLUME = 0.8;
@@ -18,7 +18,9 @@ const CHORDS = [
 ];
 
 class Music {
+  /** Encendida; puede estar aún a la espera de un gesto (ver `playing`). */
   on = false;
+  onchange = () => {};
   private ctx?: AudioContext;
   private master!: GainNode;
   private bus!: GainNode;
@@ -34,14 +36,15 @@ class Music {
   private drums!: GainNode;
   private bassFilter!: BiquadFilterNode;
 
-  constructor() {
+  constructor(button: HTMLElement) {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) void this.ctx?.suspend();
       else if (this.on) void this.ctx?.resume();
     });
     // Si se recordaba encendida, el navegador no la deja sonar hasta el primer gesto.
-    const events = ['pointerdown', 'keydown', 'touchend'];
-    const unlock = () => {
+    const events = ['pointerdown', 'pointerup', 'keydown', 'touchend'];
+    const unlock = (e: Event) => {
+      if (button.contains(e.target as Node)) return; // el botón decide en su propio clic
       if (this.on && this.ctx && this.ctx.state !== 'running') void this.ctx.resume();
       if (this.running) events.forEach((t) => removeEventListener(t, unlock, true));
     };
@@ -52,9 +55,15 @@ class Music {
     return this.ctx?.state === 'running';
   }
 
+  /** Suena de verdad: es lo que muestra el botón. */
+  get playing() {
+    return this.on && this.running;
+  }
+
   private build() {
     if (!window.AudioContext) return false;
     const ctx = (this.ctx = new AudioContext());
+    ctx.addEventListener('statechange', () => this.onchange());
     const filter = (freq: number) => {
       const f = ctx.createBiquadFilter();
       f.type = 'lowpass';
@@ -248,7 +257,7 @@ if (btn) {
   const paths = [...btn.querySelectorAll('path')];
   const rain = btn.querySelector('canvas')!;
   const ctx = rain.getContext('2d')!;
-  const music = new Music();
+  const music = new Music(btn);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let raf = 0;
   let last = 0;
@@ -287,7 +296,7 @@ if (btn) {
       d.y += d.v * dt * (0.7 + level);
       d.tw += d.tws * dt;
       if (d.y - d.len > RAIN.h) {
-        if (!music.on) continue;
+        if (!music.playing) continue;
         Object.assign(d, spawn());
       }
       const edge = Math.sqrt(1 - Math.abs(d.x - 0.5) * 2);
@@ -325,12 +334,11 @@ if (btn) {
     const dt = Math.min((now - last) / 1000, 0.05);
     last = now;
     level = music.level();
-    // Encendido pero a la espera de un gesto: hilos algo separados, sin llegar a la onda plena.
-    const target = !music.on ? 0 : music.running ? 0.6 + 0.4 * level : 0.3;
+    const target = music.playing ? 0.6 + 0.4 * level : 0;
     amp += (target - amp) * (1 - Math.exp(-dt * 5));
-    glow += (+music.on - glow) * (1 - Math.exp(-dt * 2.5));
+    glow += (+music.playing - glow) * (1 - Math.exp(-dt * 2.5));
     if (!calm) phase += dt * 3.2;
-    const rest = !music.on && amp < 0.01 && glow < 0.01;
+    const rest = !music.playing && amp < 0.01 && glow < 0.01;
     if (rest) amp = glow = 0;
     drawThreads();
     drawRain(calm ? 0 : dt);
@@ -343,12 +351,13 @@ if (btn) {
   }
 
   const sync = () => {
-    btn.setAttribute('aria-pressed', String(music.on));
-    state.textContent = music.on ? 'On' : 'Off';
+    btn.setAttribute('aria-pressed', String(music.playing));
+    state.textContent = music.playing ? 'On' : 'Off';
     wake();
   };
+  music.onchange = sync;
   btn.addEventListener('click', () => {
-    if (music.on) music.disable();
+    if (music.playing) music.disable();
     else music.enable();
     try {
       localStorage.setItem('sound', music.on ? 'on' : 'off');
