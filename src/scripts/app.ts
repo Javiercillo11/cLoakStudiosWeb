@@ -1,4 +1,5 @@
 // Arranque de la página: carga diferida de la isla 3D.
+import './visits'; // antes que address, que puede cambiar la ruta
 import './address';
 import './reveal';
 import './snap';
