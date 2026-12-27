@@ -1,11 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
-import Header from '../components/Header.astro';
-import Hero from '../components/Hero.astro';
-import Services from '../components/Services.astro';
-import Process from '../components/Process.astro';
-import Contact from '../components/Contact.astro';
-import { WHATSAPP } from '../site';
+import Journey from '../components/Journey.astro';
+import { HOME_TITLE, WHATSAPP } from '../site';
 
 const url = Astro.site!.href;
 // Datos del negocio para los buscadores. Sin calle: se trabaja en el local del cliente, no en una oficina.
@@ -30,15 +26,9 @@ const business = {
 };
 ---
 <Base
-  title="cLoak Studios | Páginas web y apps a medida en Toledo"
+  title={HOME_TITLE}
   description="Páginas web, apps de gestión, portfolios personales, carta digital con QR y placas NFC para reseñas. Estudio en Toledo: soluciones a medida y trato directo."
 >
   <script type="application/ld+json" is:inline set:html={JSON.stringify(business)} />
-  <Header />
-  <main class="page" id="contenido">
-    <Hero />
-    <Services />
-    <Process />
-    <Contact />
-  </main>
+  <Journey />
 </Base>

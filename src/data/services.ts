@@ -1,4 +1,4 @@
-/** Páginas de cada servicio (src/pages/[slug].astro). También salen en el menú, en el pie y en el sitemap. */
+/** Páginas de cada servicio (src/pages/[slug].astro), en el orden de Services.astro. También salen en el menú, en el pie y en el sitemap. */
 export interface ServicePage {
   /** El mismo que en Services.astro y en la lista del formulario. */
   id: string;
@@ -8,13 +8,9 @@ export interface ServicePage {
   /** Título y descripción para los buscadores. */
   title: string;
   description: string;
-  h1: string;
+  /** Título y entrada de «Más detalles» (Details.astro). */
+  heading: string;
   lead: string;
-  /** Pantalla principal (con vídeo) y lo que la acompaña. */
-  main: { kind: 'pc' | 'ph'; name: string };
-  side: { kind: 'ph' | 'stand' | 'card'; name: string };
-  mediaLabel: string;
-  demo?: { href: string; site: string };
   includes: [string, string][];
   steps: [string, string][];
   faq: [string, string][];
@@ -27,12 +23,8 @@ export const servicePages: ServicePage[] = [
     nav: 'Páginas web',
     title: 'cLoak Studios | Diseño de páginas web para negocios',
     description: 'Diseño de páginas web a medida para negocios: se ven igual de bien en el móvil y en el PC, con reservas, carta o formulario. Presupuesto sin compromiso.',
-    h1: 'Páginas web para negocios',
+    heading: 'Páginas web para negocios',
     lead: 'Una web hecha a tu medida, que se ve igual de bien en el móvil y en el PC y que pone fácil que te contacten.',
-    main: { kind: 'pc', name: 'gym-pc' },
-    side: { kind: 'ph', name: 'gym-ph' },
-    mediaLabel: 'Proyecto de ejemplo: la web de un gimnasio, en PC y en móvil',
-    demo: { href: 'https://cloakstudiosapp.github.io/MaquietaGym/', site: 'Strong Gym' },
     includes: [
       ['Diseño a tu medida', 'Partimos de tu negocio y de lo que quieres transmitir, no de una web igual que la de al lado.'],
       ['Móvil y PC', 'Se adapta a cada pantalla. En el móvil todo queda a mano: llamar, escribir o reservar.'],
@@ -58,11 +50,8 @@ export const servicePages: ServicePage[] = [
     nav: 'App para tu negocio',
     title: 'cLoak Studios | App a medida para gestionar tu negocio',
     description: 'Apps de gestión a medida para pymes y negocios: proveedores, facturas y empleados en un solo sitio, desde el móvil o el PC. Deja el papel y el Excel.',
-    h1: 'App a medida para gestionar tu negocio',
+    heading: 'App a medida para gestionar tu negocio',
     lead: 'Deja el papel y el Excel: lleva todo tu negocio desde un solo sitio, en el móvil o en el PC.',
-    main: { kind: 'pc', name: 'app-pc' },
-    side: { kind: 'ph', name: 'app-ph' },
-    mediaLabel: 'Proyecto de ejemplo: una app de gestión con datos inventados, en PC y en móvil',
     includes: [
       ['Los módulos que necesitas', 'Proveedores, facturas, empleados, clientes… Solo lo que usas, sin menús de más.'],
       ['Hecha a cómo trabajas', 'La app se adapta a tu forma de trabajar, y no al revés.'],
@@ -88,12 +77,8 @@ export const servicePages: ServicePage[] = [
     nav: 'Carta digital con QR',
     title: 'cLoak Studios | Carta digital con QR para restaurantes',
     description: 'Carta digital con QR para restaurantes, bares y cafeterías: cambia platos, precios y fotos al instante. Soportes de mesa incluidos y sin descargas.',
-    h1: 'Carta digital con QR para restaurantes',
+    heading: 'Carta digital con QR para restaurantes',
     lead: 'Tus clientes escanean el código de la mesa y ven la carta al momento, siempre con los platos y precios de hoy.',
-    main: { kind: 'ph', name: 'burger-ph' },
-    side: { kind: 'stand', name: 'soporte-carta' },
-    mediaLabel: 'Proyecto de ejemplo: la carta de una hamburguesería en el móvil, junto al soporte de mesa con QR',
-    demo: { href: 'https://cloakstudiosapp.github.io/MaquetaHamburgueseria/', site: 'Lumbre & Miga' },
     includes: [
       ['Soportes de mesa', 'Te los entregamos con tu QR ya generado, listos para poner en las mesas.'],
       ['Cambios al instante', '¿Se ha acabado un plato o sube un precio? Lo cambias y la carta se actualiza en todas las mesas.'],
@@ -119,11 +104,8 @@ export const servicePages: ServicePage[] = [
     nav: 'Portfolio en tarjetas NFC',
     title: 'cLoak Studios | Tarjetas de visita NFC con tu portfolio',
     description: 'Tarjetas de visita NFC con tu portfolio personal: acercan el móvil y se abre tu web con tus trabajos. Impresas por las dos caras y siempre actualizadas.',
-    h1: 'Tarjetas NFC con tu portfolio personal',
+    heading: 'Tarjetas NFC con tu portfolio personal',
     lead: 'Das tu tarjeta, acercan el móvil y se abre tu portfolio, con tus trabajos y la forma de contactarte.',
-    main: { kind: 'pc', name: 'portfolio-pc' },
-    side: { kind: 'card', name: 'tarjeta-reverso' },
-    mediaLabel: 'Proyecto de ejemplo: el portfolio de una creadora 3D ficticia, junto a su tarjeta con NFC',
     includes: [
       ['Tarjetas con NFC', 'Impresas por las dos caras, con el mismo diseño que tu portfolio.'],
       ['Portfolio a tu medida', 'Una web personal con tus trabajos, para verla en el móvil y en el PC.'],
@@ -149,11 +131,8 @@ export const servicePages: ServicePage[] = [
     nav: 'Placas NFC para reseñas',
     title: 'cLoak Studios | Placas NFC para reseñas de Google',
     description: 'Placas NFC con QR para conseguir más reseñas en Google: tus clientes acercan el móvil y te dejan su opinión. Ya configuradas y sin descargas.',
-    h1: 'Placas NFC para conseguir reseñas',
+    heading: 'Placas NFC para conseguir reseñas',
     lead: 'Tus clientes acercan el móvil a la placa y llegan directos a tu página de reseñas, sin buscar tu negocio.',
-    main: { kind: 'ph', name: 'resena-ph' },
-    side: { kind: 'stand', name: 'soporte-resenas' },
-    mediaLabel: 'Proyecto de ejemplo: un móvil que abre la página de reseñas de un local ficticio, junto a la placa',
     includes: [
       ['Placas ya configuradas', 'Llegan listas para usar: las pones en el mostrador o en la mesa y funcionan.'],
       ['NFC y QR', 'Quien no pueda usar NFC escanea el código de la misma placa.'],

@@ -26,6 +26,7 @@ if (root) {
   const pin = section.querySelector<HTMLElement>('[data-svc-pin]')!;
   const device = root.querySelector<HTMLElement>('[data-device]')!;
   const link = root.querySelector<HTMLAnchorElement>('[data-device-link]')!;
+  const details = section.querySelector<HTMLAnchorElement>('[data-details-here]')!;
   const shots = [...root.querySelectorAll<HTMLElement>('[data-shot]')];
 
   // «Ver maqueta» y «Girar» acompañan al ratón; con teclado se quedan en el centro.
@@ -39,8 +40,14 @@ if (root) {
     el.addEventListener('pointerleave', () => ['--mx', '--my'].forEach((v) => el.style.removeProperty(v)));
   }
 
-  let index = 0;
   let wanted: Kind = wantsPhone ? 'ph' : 'pc'; // preferencia del usuario; se mantiene entre servicios que la admiten
+
+  // El servicio lo decide el scroll: una pantalla por servicio. Con el salto animado se cambia ya al empezar
+  // el gesto (`snap:start` trae el destino); con scroll normal o táctil, a mitad de camino.
+  const topOf = () => section.getBoundingClientRect().top + scrollY;
+  const step = () => (section.offsetHeight - pin.offsetHeight) / (slides.length - 1);
+  const at = (y: number) => Math.min(slides.length - 1, Math.max(0, Math.round((y - topOf()) / step())));
+  let index = at(scrollY); // la página de un servicio empieza en él
 
   const kindFor = (i: number): Kind => (slides[i].dataset.pc && wanted === 'pc' ? 'pc' : 'ph');
   const screenFor = (i: number, k: Kind) => slides[i].dataset[k]!;
@@ -73,6 +80,7 @@ if (root) {
       s.toggleAttribute('inert', i !== index);
     });
 
+    details.href = slides[index].dataset.path!;
     // El selector solo aparece cuando el servicio tiene versión de PC y de móvil.
     toggle.hidden = !slides[index].dataset.pc;
     toggle.setAttribute('aria-checked', String(kind === 'ph'));
@@ -90,7 +98,7 @@ if (root) {
     shots.forEach((s) => s.classList.toggle('is-active', s.dataset.shot === screen));
 
     if (reason !== 'init') {
-      const title = slides[index].querySelector('h3')!.textContent;
+      const title = slides[index].querySelector('.slide__title')!.textContent;
       live.textContent =
         reason === 'device'
           ? `Vista de ${kind === 'pc' ? 'PC' : 'móvil'}`
@@ -108,11 +116,7 @@ if (root) {
     render(to > prev ? 1 : -1, 'slide', prev);
   }
 
-  // El servicio lo decide el scroll: una pantalla por servicio. Con el salto animado se cambia ya al empezar
-  // el gesto (`snap:start` trae el destino); con scroll normal o táctil, a mitad de camino.
-  const topOf = () => section.getBoundingClientRect().top + scrollY;
-  const step = () => (section.offsetHeight - pin.offsetHeight) / (slides.length - 1);
-  const sync = (y: number) => go(Math.min(slides.length - 1, Math.max(0, Math.round((y - topOf()) / step()))));
+  const sync = (y: number) => go(at(y));
   document.addEventListener('snap:start', (e) => sync((e as CustomEvent<number>).detail));
   addEventListener('scroll', () => document.documentElement.classList.contains('is-snapping') || sync(scrollY), { passive: true });
 

@@ -13,7 +13,7 @@ Astro (static output) + Three.js + GSAP (ScrollToPlugin), modelos hechos en Blen
 Dueños y responsables de negocios locales y pymes (Toledo es la zona principal, pero la web no debe sonar a que solo se trabaja allí), por igual, que quieren digitalizar su negocio y no tienen por qué tener perfil técnico. Llegan a la web para entender qué hace cLoak Studios y pedir un proyecto.
 
 ## Product Purpose
-Web corporativa de cLoak Studios: una portada inmersiva que presenta los servicios y lleva a enviar una solicitud, y una página por servicio (sin 3D ni música) para quien llega buscando ese servicio en Google.
+Web corporativa de cLoak Studios: una portada inmersiva que presenta los servicios y lleva a enviar una solicitud, y una dirección por servicio, para quien llega buscándolo en Google, que abre la misma web colocada en ese servicio: con el scroll se sigue por todo el recorrido. «Más detalles» abre un panel con lo que incluye, los pasos y las preguntas frecuentes.
 
 ## Positioning
 Un estudio unipersonal: Javier Sánchez trata directamente con cada cliente y construye soluciones a medida, con código mantenible y diseño cuidado.

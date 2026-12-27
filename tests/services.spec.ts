@@ -109,8 +109,8 @@ test.describe('servicios', () => {
     await page.goto('./#servicios');
     const svc = page.locator('#servicios');
     await expect(svc.getByText('Proyecto de ejemplo')).toHaveCount(0);
-    // Los únicos enlaces: el propio dispositivo y pedir presupuesto.
-    await expect(svc.getByRole('link')).toHaveCount(2);
+    // Los únicos enlaces: el propio dispositivo, pedir presupuesto y más detalles.
+    await expect(svc.getByRole('link')).toHaveCount(3);
     await expect(svc.locator('[data-count], [data-dot]')).toHaveCount(0);
     const toggle = (await svc.locator('[data-toggle]').boundingBox())!;
     const link = (await svc.locator('[data-device-link]').boundingBox())!;

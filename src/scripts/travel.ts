@@ -7,6 +7,7 @@
  * escrito) y se cambia de sitio la página mientras no se ve. La portada pone su propio vídeo.
  */
 import fontUrl from '@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2?url';
+import { jump, record, stopTop, topOf } from './address';
 import { split } from './split';
 import { stoneCanvas } from './wall';
 
@@ -143,16 +144,8 @@ const frames = (n: number) => new Promise<void>((done) => {
   next();
 });
 
-/** Coloca la página sin animación y avisa al carrusel, que deja puesto el servicio de esa altura. */
-function jump(to: HTMLElement) {
-  const top = Math.round(to.getBoundingClientRect().top + scrollY);
-  root.classList.add('is-snapping');
-  document.dispatchEvent(new CustomEvent('snap:start', { detail: top }));
-  scrollTo({ top, behavior: 'instant' });
-}
-
-function arrive(to: HTMLElement) {
-  history.pushState(null, '', `#${to.id}`);
+function arrive(to: HTMLElement, stop = 0) {
+  record(to, stop, true);
   // El foco sigue al destino, como en la navegación nativa por ancla.
   to.tabIndex = -1;
   to.focus({ preventScroll: true });
@@ -162,8 +155,8 @@ const skin = (s: HTMLElement): Skin | undefined =>
   s.id === 'proceso' ? { light: true, nav: true } : s.id === 'contacto' ? { light: split.matches, nav: false } : undefined;
 const needsPhoto = (s: HTMLElement) => s.id === 'proceso' || s.id === 'contacto';
 
-/** Lleva de una sección a otra por la pantalla del dispositivo. */
-export async function travel(from: HTMLElement, to: HTMLElement) {
+/** Lleva de una sección a otra por la pantalla del dispositivo. `stop`: a cuál de los servicios. */
+export async function travel(from: HTMLElement, to: HTMLElement, stop = 0) {
   root.classList.add('is-leaving'); // ni saltos ni otra pulsación
   if (to.id === 'contacto') document.dispatchEvent(new Event('contact:ready'));
   const top = from.getBoundingClientRect().top;
@@ -188,8 +181,8 @@ export async function travel(from: HTMLElement, to: HTMLElement) {
 
   if (to === services) {
     document.dispatchEvent(new CustomEvent('svc:arrive', { detail: { view, skin: skin(from) } }));
-    jump(services);
-    arrive(services);
+    jump(stopTop(stop));
+    arrive(services, stop);
     await uncover();
     root.classList.remove('is-leaving');
     return;
@@ -204,7 +197,7 @@ export async function travel(from: HTMLElement, to: HTMLElement) {
       clearTimeout(guard);
       // La misma imagen, ahora por encima, mientras la sección ocupa su sitio.
       if (last) document.body.append(last);
-      jump(to);
+      jump(topOf(to));
       arrive(to);
       last?.animate({ opacity: [1, 1, 0] }, { duration: 450, easing: 'ease-out' }).finished.finally(() => last!.remove());
       void frames(2).then(() => {
@@ -220,13 +213,13 @@ export async function travel(from: HTMLElement, to: HTMLElement) {
       fromSkin: skin(from),
       toSkin: skin(to),
       dark() {
-        jump(needsPhoto(to) ? services : to);
+        jump(topOf(needsPhoto(to) ? services : to));
         return (last = needsPhoto(to) ? compose(to, 0, textB || undefined) : undefined);
       },
       end,
     };
     document.dispatchEvent(new CustomEvent('svc:trip', { detail: trip }));
-    if (view) jump(services);
+    if (view) jump(topOf(services));
     void uncover();
   });
 }

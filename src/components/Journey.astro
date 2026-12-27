@@ -1,0 +1,23 @@
+---
+// La web entera, que se recorre con el scroll. La portada empieza arriba; la página de cada servicio, en el suyo.
+import type { ServicePage } from '../data/services';
+import Contact from './Contact.astro';
+import Details from './Details.astro';
+import Header from './Header.astro';
+import Hero from './Hero.astro';
+import Process from './Process.astro';
+import Services from './Services.astro';
+
+interface Props {
+  page?: ServicePage;
+}
+const { page } = Astro.props;
+---
+<Header />
+<main class="page" id="contenido">
+  <Hero title={!page} />
+  <Services start={page?.id} />
+  <Details page={page} />
+  <Process />
+  <Contact />
+</main>

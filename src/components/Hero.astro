@@ -1,5 +1,11 @@
 ---
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+interface Props {
+  /** Su titular es el de la página; en las de servicio lo es el nombre del servicio. */
+  title?: boolean;
+}
+const { title = true } = Astro.props;
+const Heading = title ? 'h1' : 'h2';
 const v = (f: string) => `${base}assets/video/${f}`;
 // Mismo corte que `wantsPhone` en scripts/portrait.ts: en vertical la imagen acaba en el móvil 3D.
 const tall = '(max-aspect-ratio: 2/3)';
@@ -18,7 +24,7 @@ const tall = '(max-aspect-ratio: 2/3)';
   </div>
   <!-- Todo el contenido se retira a la vez al bajar -->
   <div class="hero__copy" data-hero-copy>
-    <h1 class="hero__heading" id="hero-title"><span>Tu negocio.</span> <span>Su próxima versión.</span></h1>
+    <Heading class="hero__heading" id="hero-title"><span>Tu negocio.</span> <span>Su próxima versión.</span></Heading>
     <p class="hero__sub">Páginas web, apps, portfolios personales, cartas digitales con QR, placas NFC y más soluciones digitales a medida.</p>
     <div class="hero__actions">
       <a class="btn btn--primary" href="#contacto">Pide tu proyecto</a>

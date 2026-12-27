@@ -113,7 +113,7 @@ const services = [
   <div class="footer__side">
     <Social />
     <ul class="footer__services">
-      {servicePages.map((p) => <li><a href={`${base}${p.slug}/`}>{p.nav}</a></li>)}
+      {servicePages.map((p, i) => <li><a href={`${base}${p.slug}/`} data-stop={i}>{p.nav}</a></li>)}
     </ul>
     <p class="footer__legal">
       © {new Date().getFullYear()} cLoak Studios · <a href={`${base}aviso-legal/`}>Aviso legal</a> · <a href={`${base}privacidad/`}>Privacidad</a>

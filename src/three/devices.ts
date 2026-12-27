@@ -268,6 +268,8 @@ export class DeviceActor {
   /** Muro en el corte de «El proceso» (0..1) y cuánto se aquieta el punto de vista para casar con el de Contacto. */
   onward = 0;
   calm = 0;
+  /** Llegando con un botón: el servicio de destino se pone de golpe, sin su animación. */
+  private arriving = false;
   private sealing = false;
   private entry?: gsap.core.Timeline;
 
@@ -496,6 +498,8 @@ export class DeviceActor {
       const { view, skin } = (e as CustomEvent<{ view: HTMLCanvasElement; skin?: Skin }>).detail;
       this.show(view, skin);
       this.q = 0;
+      this.arriving = true;
+      queueMicrotask(() => (this.arriving = false));
     });
     document.addEventListener('svc:trip', (e) => this.depart((e as CustomEvent<Trip>).detail));
     document.addEventListener('trip:cancel', () => this.release());
@@ -624,6 +628,7 @@ export class DeviceActor {
     this.bridging = false;
     this.show();
     void this.restore();
+    void this.stand.show(this.el.dataset.stand);
     document.documentElement.classList.remove('bridge', 'is-bridging');
     if (this.lid) this.lid.rotation.x = LID_OPEN;
     for (const k of ['pc', 'ph'] as Kind[]) this.screens[k].uniforms.uPower.value = 1;
@@ -814,10 +819,15 @@ export class DeviceActor {
   private async onChange(d: Change) {
     if (d.reason === 'init') return;
     this.measure(); // al cambiar de servicio el hueco cambia de lado
-    void this.stand.show(d.stand);
+    const direct = this.arriving;
+    if (direct) {
+      this.swap?.progress(1);
+      this.setKind(d.kind);
+      void this.stand.show(); // el suyo sale al acabar el paso (`release`)
+    } else void this.stand.show(d.stand);
     if (this.trip) return; // lo pone `restore` al acabar
     const tex = await this.texture(d.screen);
-    if (!this.opened || this.photo) {
+    if (direct || !this.opened || this.photo) {
       // Aún no ha entrado en pantalla, o lleva la foto de otra sección: se prepara el estado sin animar.
       this.setKind(d.kind);
       this.screen = d.screen;
@@ -910,7 +920,7 @@ export class DeviceActor {
     const here = this.visible && this.offset < vh;
     this.carry(this.visible && !here);
     this.root.visible = here;
-    this.stand.root.visible = here && this.stand.shown && !this.photo; // no viene de otra sección con el del último servicio
+    this.stand.root.visible = here && this.stand.shown && !this.photo && (!this.bridging || !!trip); // no viene de otra sección con el del último servicio
     this.syncClip(here, this.opened && (!bridging || q >= PHASE.open[0]));
     if (!this.visible) {
       this.placeCardButton(false);

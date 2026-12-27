@@ -214,7 +214,7 @@ test.describe('contacto', () => {
     await expect(page.locator('.section-photo')).toHaveCount(0);
     await expect(page.locator('.slide.is-active h3')).toHaveText('Páginas web');
     expect(await page.evaluate(() => Math.round(document.getElementById('servicios')!.getBoundingClientRect().top))).toBe(0);
-    await expect(page).toHaveURL(/#servicios$/);
+    await expect(page).toHaveURL('/paginas-web/');
     await expect(page.locator('#f-nombre')).toHaveValue('Ana Ruiz');
     expect(errors).toEqual([]);
   });

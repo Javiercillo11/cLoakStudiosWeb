@@ -1,4 +1,5 @@
 // Arranque de la página: carga diferida de la isla 3D.
+import './address';
 import './reveal';
 import './snap';
 const root = document.documentElement;

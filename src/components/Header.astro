@@ -1,13 +1,6 @@
 ---
 import { servicePages } from '../data/services';
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
-
-interface Props {
-  /** En la página de un servicio: cuál. Los enlaces llevan entonces a la portada. */
-  page?: string;
-}
-const { page } = Astro.props;
-const home = page ? base : '';
 const links = [
   { href: '#portada', label: 'Inicio' },
   { href: '#servicios', label: 'Servicios' },
@@ -15,8 +8,8 @@ const links = [
   { href: '#contacto', label: 'Contacto' },
 ];
 ---
-<header class:list={['header', { 'header--page': page }]} data-header>
-  <a class="brand" href={page ? base : '#portada'} aria-label="cLoak Studios, ir al inicio">
+<header class="header" data-header>
+  <a class="brand" href="#portada" aria-label="cLoak Studios, ir al inicio">
     <img class="brand__img" src={`${base}assets/img/logo.webp`} alt="" width="333" height="120" decoding="async" />
   </a>
 
@@ -25,16 +18,16 @@ const links = [
       {links.map((l) =>
         l.href === '#servicios' ? (
           <li class="has-sub" data-sub>
-            <a class="nav__link" href={home + l.href} aria-current={page ? 'true' : undefined}>{l.label}</a>
+            <a class="nav__link" href={l.href}>{l.label}</a>
             <button class="sub-btn" type="button" aria-expanded="false" aria-controls="nav-servicios" aria-label="Ver las páginas de cada servicio">
               <svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" /></svg>
             </button>
             <ul class="sub" id="nav-servicios">
-              {servicePages.map((p) => <li><a class="sub__link" href={`${base}${p.slug}/`} aria-current={p.id === page ? 'page' : undefined}>{p.nav}</a></li>)}
+              {servicePages.map((p, i) => <li><a class="sub__link" href={`${base}${p.slug}/`} data-stop={i}>{p.nav}</a></li>)}
             </ul>
           </li>
         ) : (
-          <li><a class="nav__link" href={home + l.href}>{l.label}</a></li>
+          <li><a class="nav__link" href={l.href}>{l.label}</a></li>
         ),
       )}
     </ul>
@@ -42,13 +35,12 @@ const links = [
 
   <div class="header__actions">
     <!-- Hilo musical: «Sonido ≈ On», del portfolio (scripts/sound.ts) -->
-    {page && <a class="btn btn--sm header__cta" href={`${base}?servicio=${page}#contacto`}>Pedir presupuesto</a>}
-    {!page && <button class="sound" type="button" aria-pressed="false" aria-label="Sonido ambiente" data-sound>
+    <button class="sound" type="button" aria-pressed="false" aria-label="Sonido ambiente" data-sound>
       <span class="sound__word" aria-hidden="true">Sonido</span>
       <svg class="sound__threads" viewBox="0 0 48 18" aria-hidden="true"><path d="M2 9H46" /><path d="M2 9H46" /><path d="M2 9H46" /><path d="M2 9H46" /></svg>
       <span class="sound__state" aria-hidden="true" data-sound-state>Off</span>
       <canvas class="sound__rain" aria-hidden="true"></canvas>
-    </button>}
+    </button>
     <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav" data-menu>
       <span class="sr-only">Menú</span>
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
@@ -179,7 +171,7 @@ const links = [
     .nav__link { width: 100%; min-height: 3.25rem; font-size: 1.0625rem; padding-inline: 0; }
     .nav { max-height: calc(100svh - var(--header-h)); overflow-y: auto; }
     .has-sub { display: block; }
-    .sub-btn, .header__cta { display: none; }
+    .sub-btn { display: none; }
     .sub { padding: 0 0 0.5rem 1rem; border-left: 1px solid var(--line-strong); }
     .sub__link { padding-inline: 0; }
     :global(html.js) .nav { visibility: hidden; opacity: 0; transform: translateY(-0.5rem);
@@ -199,11 +191,6 @@ const links = [
     :global(html.on-light) .header.is-stuck { background: transparent; }
     :global(html.on-light) .sound { background-color: var(--space); border-color: var(--space); color: var(--text); --on: rgb(var(--glow)); --cut-bg: var(--white); --cut-fg: var(--space); --cut-line: var(--space); --focus: var(--space); }
     :global(html.on-light) .menu-btn { background-color: var(--space); border-color: var(--space); color: var(--text); --focus: var(--space); }
-  }
-  /* Páginas de servicio: arriba del todo el botón cae sobre la sala; con la cabecera ya en negro, al revés */
-  .header--page .header__cta { --btn-bg: var(--white); --btn-fg: var(--space); --btn-line: var(--white); --cut-bg: var(--space); --cut-fg: var(--text); --cut-line: rgb(255 255 255 / 0.5); }
-  @media (min-width: 56rem) and (min-aspect-ratio: 5/4), (min-width: 35rem) and (min-aspect-ratio: 3/2) and (max-height: 30rem) {
-    .header--page:not(:global(.is-stuck)) .header__cta { --btn-bg: var(--space); --btn-fg: var(--text); --btn-line: var(--space); --cut-bg: var(--white); --cut-fg: var(--space); --cut-line: var(--space); --focus: var(--space); }
   }
   /* Con la composición invertida la diagonal deja el menú sobre el blanco; desplegado en móvil va sobre negro */
   @media (min-width: 48rem) and (min-aspect-ratio: 5/4) {
@@ -233,7 +220,11 @@ const links = [
   };
   btn.addEventListener('click', () => setOpen(btn.getAttribute('aria-expanded') !== 'true'));
   nav.addEventListener('click', (e) => {
-    if ((e.target as HTMLElement).closest('a')) setOpen(false);
+    if (!(e.target as HTMLElement).closest('a')) return;
+    setOpen(false);
+    // La página no se recarga: el desplegable se recoge aunque el ratón siga encima.
+    setSub(false);
+    if (sub.matches(':hover')) sub.classList.add('is-shut');
   });
   // Desplegable de «Servicios»: con ratón se abre solo (CSS); la flecha es para teclado y pantallas táctiles.
   const sub = nav.querySelector<HTMLElement>('[data-sub]')!;
@@ -275,7 +266,7 @@ const links = [
 
   // Qué tiene detrás la cabecera. En los pasos con 3D lo decide three/devices.ts, según por dónde va el blanco.
   const root = document.documentElement;
-  const contact = document.getElementById('contacto'); // no está en las páginas de servicio
+  const contact = document.getElementById('contacto')!;
   const under = (id: string) => {
     const box = document.getElementById(id)?.getBoundingClientRect();
     const mid = header.offsetHeight / 2;
@@ -285,13 +276,13 @@ const links = [
     if (root.matches('.bridge, .sealing')) return;
     const [services, room] = [under('servicios'), under('proceso')];
     // El proceso abre con el menú sobre blanco; al irse, la roca se ensancha y lo alcanza.
-    root.classList.toggle('nav-dark', services || (room && !!contact && contact.getBoundingClientRect().top > innerHeight * 0.42));
+    root.classList.toggle('nav-dark', services || (room && contact.getBoundingClientRect().top > innerHeight * 0.42));
     // En El proceso el menú cae en la sala, como en los servicios con la composición invertida.
     root.classList.toggle('in-room', room);
     // En Contacto, en ancho, el botón de sonido cae en la sala.
     root.classList.toggle('on-light', services || room || (split.matches && under('contacto')));
     // Hacia el pie la cabecera, que ahí es transparente, sube con la página: no se monta sobre el titular.
-    const past = contact && split.matches ? Math.min(header.offsetHeight + 40, Math.max(0, -contact.getBoundingClientRect().top)) : 0;
+    const past = split.matches ? Math.min(header.offsetHeight + 40, Math.max(0, -contact.getBoundingClientRect().top)) : 0;
     header.style.transform = past > 1 ? `translateY(${-past}px)` : '';
   };
   addEventListener('scroll', check, { passive: true });
@@ -300,7 +291,7 @@ const links = [
   check();
 
   // Sección activa en la navegación.
-  const links = [...nav.querySelectorAll<HTMLAnchorElement>('a')];
+  const links = [...nav.querySelectorAll<HTMLAnchorElement>('.nav__link')];
   const byId = new Map(links.map((a) => [a.hash.slice(1), a]));
   const spy = new IntersectionObserver(
     (entries) => {

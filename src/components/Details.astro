@@ -1,0 +1,108 @@
+---
+// Panel de «Más detalles» (scripts/details.ts). Sin JavaScript se lee seguido, bajo los servicios.
+import type { ServicePage } from '../data/services';
+import { WHATSAPP } from '../site';
+
+interface Props {
+  /** El servicio de esta página; en la portada, ninguno. */
+  page?: ServicePage;
+}
+const { page } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const whatsapp = page && `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(`¡Hola! Quería pedir información sobre: ${page.nav}.`)}`;
+---
+<dialog class:list={['details', { 'details--empty': !page }]} data-details aria-label="Detalles del servicio">
+  <div class="details__panel">
+    <button class="details__close" type="button" data-details-close aria-label="Cerrar">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+    </button>
+    <div class="details__scroll" data-details-scroll>
+      {page && (
+        <article class="details__body" data-details-body data-path={`${base}${page.slug}/`}>
+          <h2>{page.heading}</h2>
+          <p class="details__lead">{page.lead}</p>
+          <div class="details__actions">
+            <a class="btn details__cta" href="#contacto" data-service={page.id}>Pedir presupuesto</a>
+            <a class="btn details__alt" href={whatsapp} target="_blank" rel="noopener">WhatsApp</a>
+          </div>
+          <h3>Qué incluye</h3>
+          <ul class="details__list">
+            {page.includes.map(([name, text]) => <li><h4>{name}</h4><p>{text}</p></li>)}
+          </ul>
+          <h3>Cómo funciona</h3>
+          <ol class="details__list">
+            {page.steps.map(([name, text]) => <li><h4>{name}</h4><p>{text}</p></li>)}
+          </ol>
+          <h3>Preguntas frecuentes</h3>
+          <div class="details__faq">
+            {page.faq.map(([q, a]) => (
+              <details>
+                <summary><h4>{q}</h4><svg viewBox="0 0 12 12" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" /></svg></summary>
+                <p>{a}</p>
+              </details>
+            ))}
+          </div>
+        </article>
+      )}
+    </div>
+  </div>
+</dialog>
+
+<!-- Global: los detalles de los demás servicios llegan de su propia página -->
+<style is:global>
+  .details {
+    --cut-x: 0rem;
+    position: fixed; inset: 0 0 0 auto; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0;
+    border: 0; background: none; color: var(--space); --focus: var(--space);
+  }
+  .details::backdrop { background: rgb(5 5 5 / 0.72); }
+  .details__panel { position: relative; height: 100%; background: var(--room); }
+  .details__scroll { height: 100%; overflow-y: auto; overscroll-behavior: contain; scrollbar-color: rgb(5 5 5 / 0.25) transparent; }
+  .details__body { padding: 1.5rem var(--gutter) 4rem calc(var(--gutter) + var(--cut-x)); }
+  .details__close {
+    position: absolute; top: 0.75rem; right: 1rem; z-index: 1; display: grid; place-items: center; width: 3rem; height: 3rem; padding: 0;
+    border: 0; border-radius: var(--radius-pill); background: var(--space); color: var(--text); cursor: pointer;
+  }
+  .details h2, .details h3 { font: var(--title-weight) clamp(2.25rem, 9.5vw, 4rem) / 0.95 var(--font-display); font-stretch: var(--title-stretch); text-transform: uppercase; text-wrap: balance; }
+  .details h2 { padding-right: 3.5rem; }
+  .details h3 { margin-top: 3.5rem; font-size: clamp(1.75rem, 6.5vw, 2.5rem); }
+  .details h4 { margin: 0; font: 600 1.1875rem / 1.3 var(--font-text); }
+  .details p { color: #4a4949; font-size: 1.0625rem; line-height: 1.55; text-wrap: pretty; }
+  .details .details__lead { margin-top: 1rem; color: var(--space); font-size: 1.1875rem; line-height: 1.4; }
+  .details__actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.5rem; }
+  .details__cta { --btn-bg: var(--space); --btn-fg: var(--text); --btn-line: var(--space); --cut-bg: var(--white); --cut-fg: var(--space); --cut-line: var(--space); }
+  .details__alt { --btn-fg: var(--space); --btn-line: rgb(5 5 5 / 0.35); --cut-bg: var(--space); --cut-fg: var(--text); --cut-line: var(--space); }
+  .details__list { display: grid; gap: 1.5rem 2.5rem; margin-top: 1.25rem; }
+  .details__list p { margin-top: 0.25rem; }
+  .details__faq { margin-top: 1rem; border-top: 1px solid #cfccc8; }
+  .details__faq details { border-bottom: 1px solid #cfccc8; }
+  .details__faq summary { display: flex; justify-content: space-between; align-items: center; gap: 1.5rem; padding-block: 1rem; cursor: pointer; list-style: none; }
+  .details__faq summary::-webkit-details-marker { display: none; }
+  .details__faq svg { flex: none; transition: rotate var(--t-content) var(--ease); }
+  .details__faq details[open] svg { rotate: 180deg; }
+  .details__faq details p { padding-bottom: 1.25rem; }
+
+  /* Con sitio, a un lado y con el borde roto por el mismo rayo */
+  @media (min-width: 48rem) {
+    .details { --cut-x: 5rem; width: min(100%, 54rem); }
+    .details__panel { clip-path: polygon(5rem 0, 100% 0, 100% 100%, 0 100%, 3.75rem 41%, 1.75rem 55%); }
+    .details__body { padding: 3rem 4.5rem 5rem calc(var(--cut-x) + 1.5rem); }
+    .details__close { top: 1.25rem; right: 1.5rem; }
+    .details__list { grid-template-columns: 1fr 1fr; }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    @keyframes details-in { from { transform: translateX(100%); } }
+    @keyframes details-dim { from { opacity: 0; } }
+    .details[open] { animation: details-in 620ms var(--ease); }
+    .details[open]::backdrop { animation: details-dim 300ms linear; }
+  }
+
+  html:not(.js) .details:not(.details--empty) { display: block; position: static; width: 100%; height: auto; }
+  html:not(.js) .details__panel { clip-path: none; }
+  html:not(.js) .details__close { display: none; }
+</style>
+
+<script>
+  import '../scripts/details.ts';
+</script>

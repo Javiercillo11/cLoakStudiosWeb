@@ -4,6 +4,7 @@
 import gsap from 'gsap';
 import { CustomEase } from 'gsap/CustomEase';
 import { ScrollToPlugin } from 'gsap/ScrollToPlugin';
+import { record, stopTop, topOf } from './address';
 import { travel } from './travel';
 
 const root = document.documentElement;
@@ -27,7 +28,6 @@ if (root.classList.contains('motion') && sections.length > 1) {
   const pin = document.querySelector<HTMLElement>('[data-svc-pin]')!;
   const svc = sections.indexOf(pin.closest('section')!);
   const stops = pin.querySelectorAll('[data-slide]').length;
-  const stopTop = (i: number) => topOf(sections[svc]) + (i * (sections[svc].offsetHeight - pin.offsetHeight)) / (stops - 1);
   /** Pantallas de la página en orden: cada sección, y cada parada dentro de Servicios. */
   const panels = () =>
     sections.flatMap((s, i) =>
@@ -36,11 +36,35 @@ if (root.classList.contains('motion') && sections.length > 1) {
         : [{ top: topOf(s), height: s.offsetHeight, pinned: false }],
     );
 
-  const topOf = (el: HTMLElement) => el.getBoundingClientRect().top + scrollY;
   /** El paso de la portada a Servicios sigue un rato después de llegar el scroll (three/devices.ts). */
   const busy = () => !!tween?.isActive() || root.matches('.is-bridging, .is-leaving');
 
+  /** Scroll normal dentro de una sección más alta que la pantalla (Contacto con el pie), sin pasarse nunca de sus bordes:
+      el del navegador se cuela en la de al lado sin su transición. */
+  const coarse = matchMedia('(pointer: coarse)');
+  let glide: gsap.core.Tween | undefined;
+  let goal = 0;
+  function roam(delta: number, smooth: boolean) {
+    const i = Math.max(0, sections.findLastIndex((s) => topOf(s) <= scrollY + EDGE));
+    const top = topOf(sections[i]);
+    const last = i === sections.length - 1;
+    const inner = Math.max(top, top + sections[i].offsetHeight - innerHeight);
+    const end = last ? root.scrollHeight - innerHeight : inner;
+    const from = glide?.isActive() ? goal : scrollY;
+    goal = Math.min(Math.max(end, scrollY), Math.max(Math.min(top, scrollY), from + delta));
+    // Con ratón en una pantalla táctil manda el ajuste nativo, que no deja parar entre Contacto y el pie: de uno a otro.
+    if (coarse.matches && last && goal > inner) goal = delta > 0 ? end : inner;
+    lockedUntil = performance.now() + 400; // al llegar al borde se para: seguir es otro gesto
+    glide?.kill();
+    if (smooth || coarse.matches) {
+      if (coarse.matches) root.classList.add('is-snapping');
+      const done = () => root.classList.remove('is-snapping');
+      glide = gsap.to(window, { scrollTo: { y: goal, autoKill: false }, duration: 0.35, ease: 'power2.out', onComplete: done });
+    } else scrollTo({ top: goal, behavior: 'instant' });
+  }
+
   function animate(y: number) {
+    glide?.kill();
     const max = root.scrollHeight - innerHeight;
     const to = Math.round(Math.min(max, Math.max(0, y)));
     tween?.kill();
@@ -84,6 +108,7 @@ if (root.classList.contains('motion') && sections.length > 1) {
   addEventListener(
     'wheel',
     (e) => {
+      if (document.querySelector('dialog[open]')) return; // «Más detalles» tiene su propio scroll
       if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.deltaY === 0) return;
       const now = performance.now();
       // Gesto nuevo: tras una pausa, o cuando el impulso crece (la inercia del trackpad solo decae).
@@ -92,7 +117,14 @@ if (root.classList.contains('motion') && sections.length > 1) {
       lastDelta = e.deltaY;
       if (busy()) return e.preventDefault();
       const to = target(e.deltaY > 0 ? 1 : -1);
-      if (to === null) return;
+      if (to === null) {
+        // Un mensaje largo se desplaza dentro de su campo.
+        const field = (e.target as Element).closest?.('textarea');
+        if (field && field.scrollHeight > field.clientHeight) return;
+        e.preventDefault();
+        const px = e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? innerHeight : 1);
+        return roam(px, Math.abs(px) >= 50); // la rueda va a golpes; el panel táctil ya llega suave
+      }
       e.preventDefault();
       if (now >= lockedUntil && fresh) animate(to);
     },
@@ -100,7 +132,7 @@ if (root.classList.contains('motion') && sections.length > 1) {
   );
 
   addEventListener('keydown', (e) => {
-    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || document.querySelector('dialog[open]')) return;
     const el = e.target as HTMLElement;
     if (el.closest?.('input, textarea, select, [contenteditable], [data-device]')) return;
     const space = e.key === ' ';
@@ -112,29 +144,31 @@ if (root.classList.contains('motion') && sections.length > 1) {
     else if (e.key === 'PageUp' || e.key === 'ArrowUp' || (space && e.shiftKey)) to = target(-1);
     else return;
     if (busy()) return e.preventDefault();
-    if (to === null) return;
     e.preventDefault();
-    animate(to);
+    if (to !== null) return animate(to);
+    const dir = e.key === 'PageUp' || e.key === 'ArrowUp' || (space && e.shiftKey) ? -1 : 1;
+    roam(dir * (e.key.startsWith('Arrow') ? 80 : innerHeight * 0.9), true);
   });
 
   /** Sección que ocupa el centro de la ventana. */
   const current = () => sections.findLast((s) => s.getBoundingClientRect().top <= innerHeight / 2) ?? sections[0];
 
   /** Un botón lleva a otra sección por la pantalla del dispositivo; si aún hay algo en marcha, en cuanto acabe. */
-  let queued: HTMLElement | undefined;
-  function visit(el: HTMLElement) {
+  let queued: { to: HTMLElement; stop: number } | undefined;
+  /** `stop`: a cuál de los servicios. */
+  function visit(el: HTMLElement, stop = 0) {
     const waiting = !!queued;
-    queued = el;
+    queued = { to: el, stop };
     if (waiting) return;
     const go = () => {
       if (busy()) return void requestAnimationFrame(go);
-      const to = queued!;
+      const { to, stop } = queued!;
       queued = undefined;
       const from = current();
-      if (from !== to && root.classList.contains('has-bridge')) return void travel(from, to);
+      if (from !== to && root.classList.contains('has-bridge')) return void travel(from, to, stop);
       // Sin 3D, o dentro de la misma sección, el salto con scroll.
-      animate(topOf(to));
-      history.pushState(null, '', `#${to.id}`);
+      animate(to === sections[svc] ? stopTop(stop) : topOf(to));
+      record(to, stop, true);
       to.tabIndex = -1;
       to.focus({ preventScroll: true });
     };
@@ -152,14 +186,15 @@ if (root.classList.contains('motion') && sections.length > 1) {
     }),
   );
 
-  // Enlaces internos a una sección.
+  // Enlaces internos a una sección o a un servicio.
   document.addEventListener('click', (e) => {
-    const a = (e.target as Element).closest<HTMLAnchorElement>('a[href^="#"]');
+    const a = (e.target as Element).closest<HTMLAnchorElement>('a[href^="#"], a[data-stop]');
     if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey) return;
-    const el = sections.find((s) => s.id && s.id === a.hash.slice(1));
+    const { stop } = a.dataset;
+    const el = stop ? sections[svc] : sections.find((s) => s.id && s.id === a.hash.slice(1));
     if (!el) return;
     e.preventDefault();
-    visit(el);
+    visit(el, Number(stop ?? 0));
   });
 } else {
   // Sin salto animado: una pantalla hacia abajo.

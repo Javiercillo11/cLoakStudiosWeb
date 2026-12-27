@@ -201,7 +201,7 @@ for (const [width, height] of [[568, 320], [667, 375], [844, 390]]) {
       await stops.nth(i).evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
       await expect(page.locator('.slide').nth(i)).toHaveClass(/is-active/);
       await expect(page.locator('.slide.is-active .slide__title')).toHaveCSS('transform', 'none');
-      await fits('.slide.is-active :is(.slide__title, .slide__text, .slide__cta)');
+      await fits('.slide.is-active :is(.slide__title, .slide__text, .slide__cta, .slide__details)');
     }
     await page.locator('#proceso').evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
     await fits('.step');
