@@ -57,7 +57,7 @@ test.describe('contacto', () => {
     await page.getByLabel('Nombre').fill('Ana Ruiz');
     await page.getByLabel('Email').fill('ana@ejemplo.com');
     await page.getByLabel('Servicio', { exact: true }).selectOption('carta');
-    await page.getByLabel('Mensaje').fill('Quiero una carta digital para mi restaurante.');
+    await page.getByLabel('Cuéntanos un poco más tu idea').fill('Quiero una carta digital para mi restaurante.');
     await page.getByLabel('He leído y acepto').check();
     await page.waitForTimeout(2600); // antes de 2,5 s se toma por un bot
   }

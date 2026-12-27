@@ -26,7 +26,7 @@ const steps = [
     </ol>
     <button class="proc__more" type="button" data-next data-proc-item>
       Scroll para ver más
-      <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v11M3.5 9 8 13.5 12.5 9" /></svg>
+      <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v14M4.500 11.500 10 17l5.500-5.500" /></svg>
     </button>
   </div>
 </section>
@@ -48,7 +48,7 @@ const steps = [
   }
   .proc__copy p { margin-top: 0.75rem; color: var(--text-2); font-size: var(--fs-lead); line-height: 1.35; }
 
-  .proc__list { display: grid; align-content: space-evenly; gap: 0.5rem; padding: 0.5rem var(--gutter) 3.5rem; color: var(--space); }
+  .proc__list { display: grid; align-content: space-evenly; gap: 0.5rem; padding: 0.5rem var(--gutter) 4.25rem; color: var(--space); }
   .step h3 {
     font: var(--title-weight) clamp(2.125rem, min(11vw, 7svh), 5rem) / 0.9 var(--font-display); font-stretch: var(--title-stretch);
     letter-spacing: -0.005em; text-transform: uppercase; transition: color 500ms linear;
@@ -60,7 +60,7 @@ const steps = [
 
   .proc__more {
     position: absolute; left: 50%; bottom: 0.5rem; translate: -50% 0;
-    display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding: 0 0.5rem;
+    display: grid; justify-items: center; gap: 0.625rem; padding: 0 0.5rem;
     border: 0; background: none; color: var(--space); --focus: var(--space); font: 500 1rem / 1.2 var(--font-text); white-space: nowrap; cursor: pointer;
   }
   :global(html:not(.js)) .proc__more { display: none; }
@@ -81,7 +81,7 @@ const steps = [
     .proc h2 { font-size: min(14vw, 29svh); line-height: 0.84; }
     .proc h2 span { display: block; }
     .proc__copy p { margin-top: 1.25rem; }
-    .proc__more { left: calc(var(--gutter) - 0.5rem); bottom: clamp(0.75rem, 2.5svh, 2rem); translate: none; color: var(--text); --focus: var(--white); }
+    .proc__more { bottom: clamp(0.5rem, 2svh, 1.75rem); color: var(--text); --focus: var(--white); }
     /* Los pasos bajan pegados a la roca */
     .proc__list { position: absolute; inset: calc(var(--header-h) + 1.5svh) var(--gutter) 3svh 58.5%; padding: 0; }
     .step { padding-left: calc(var(--i) * var(--i) * 0.55vw + var(--i) * 2.7vw); }

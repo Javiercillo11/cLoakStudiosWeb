@@ -114,6 +114,8 @@ html:not(.gl-pending) .stage { display: none; }
   /* Abajo cae más recto que su espejo: deja sitio al texto y al botón sobre el blanco */
   :root.svc-flip { --ax: 31%; --n2x: 49%; --n1x: 52.5%; --dx: 57%; }
 }
+/* Menos anchas: la roca llega algo más allá por abajo y «Scroll para ver más», en el centro, cabe entero sobre ella */
+@media (min-width: 56rem) and (max-width: 75rem) and (min-aspect-ratio: 5/4) { :root.svc-flip { --dx: 60%; } }
 @media (min-width: 35rem) and (min-aspect-ratio: 3/2) and (max-height: 30rem) {
   :root { --header-h: 4rem; }
 }

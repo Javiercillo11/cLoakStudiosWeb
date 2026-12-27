@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { expectNoOverflow, trackErrors } from './helpers';
 
 const NAMES = ['Páginas web', 'Tu negocio en una app', 'Carta digital con QR', 'Tu portfolio personal en tarjetas de negocio', 'Placa NFC para reseñas'];
@@ -6,6 +6,16 @@ const NAMES = ['Páginas web', 'Tu negocio en una app', 'Carta digital con QR', 
 const pick = async (page: Page, name: string) => {
   await page.evaluate((i) => document.querySelectorAll('.svc__stop')[i].scrollIntoView({ behavior: 'instant' }), NAMES.indexOf(name));
   await expect(page.locator('.slide.is-active h3')).toHaveText(name);
+};
+/** Tras cambiar de servicio el interruptor tarda en colocarse; si se pulsa antes, Playwright lo reintenta moviendo la página. */
+const still = async (toggle: Locator) => {
+  let last = '';
+  await expect(async () => {
+    const now = JSON.stringify(await toggle.boundingBox());
+    const same = now === last;
+    last = now;
+    expect(same).toBe(true);
+  }).toPass({ intervals: [400], timeout: 15_000 });
 };
 const settled = (page: Page) => expect(page.locator('html')).not.toHaveClass(/is-(snapping|bridging)/, { timeout: 20_000 });
 
@@ -56,6 +66,7 @@ test.describe('servicios', () => {
     // La preferencia se conserva al cambiar de servicio.
     await pick(page, 'Tu negocio en una app');
     await expect(device).toHaveAttribute('data-screen', 'app-ph');
+    await still(toggle);
     await toggle.click();
     await expect(device).toHaveAttribute('data-screen', 'app-pc');
 
@@ -91,6 +102,8 @@ test.describe('servicios', () => {
     await settled(page);
     const [hint, cta] = [(await more.boundingBox())!, (await page.locator('.slide.is-active .slide__cta').boundingBox())!];
     expect(hint.y).toBeGreaterThanOrEqual(cta.y + cta.height);
+    // Siempre abajo, en el centro
+    expect(Math.abs(hint.x + hint.width / 2 - page.viewportSize()!.width / 2)).toBeLessThan(2);
     await more.click();
     await expect(page.locator('.slide.is-active h3')).toHaveText(NAMES[1]);
   });
@@ -242,6 +255,7 @@ test.describe('servicios', () => {
     await expect(device).toHaveAttribute('data-screen', 'portfolio-pc');
     await expect(device).toHaveAttribute('data-stand', 'tarjeta');
     await settled(page);
+    await still(page.getByRole('switch', { name: 'Ver en móvil' }));
     await page.getByRole('switch', { name: 'Ver en móvil' }).click();
     await expect(device).toHaveAttribute('data-screen', 'portfolio-ph');
     await expect(device).toHaveAttribute('data-stand', 'tarjeta');
