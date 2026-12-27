@@ -112,7 +112,7 @@ const links = [
   .sound {
     --glow: 255, 226, 194;
     position: relative; display: inline-flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; padding: 0 1.25rem;
-    /* Siempre al revés que lo que tiene detrás: blanco sobre negro y, sobre la sala, negro (más abajo) */
+    /* Blanco en toda la web, menos en la portada, que va en negro (más abajo) */
     border: 1px solid var(--white); border-radius: var(--radius-pill);
     background-color: var(--white); color: var(--space); --on: #8a5524;
     --cut-bg: var(--space); --cut-fg: var(--text); --cut-line: rgb(255 255 255 / 0.5);
@@ -186,12 +186,14 @@ const links = [
     .nav__link { padding-inline: 0.25rem; font-size: 0.9375rem; }
   }
 
-  /* Sobre el lado blanco de Servicios: cabecera transparente y el sonido, sobre negro liso */
+  /* Sobre el lado blanco de Servicios: cabecera transparente y el sonido, blanco con borde negro */
   @media (min-width: 56rem) and (min-aspect-ratio: 5/4), (min-width: 35rem) and (min-aspect-ratio: 3/2) and (max-height: 30rem) {
     :global(html.on-light) .header.is-stuck { background: transparent; }
-    :global(html.on-light) .sound { background-color: var(--space); border-color: var(--space); color: var(--text); --on: rgb(var(--glow)); --cut-bg: var(--white); --cut-fg: var(--space); --cut-line: var(--space); --focus: var(--space); }
+    :global(html.on-light) .sound { border-color: var(--space); --cut-line: var(--space); --focus: var(--space); }
     :global(html.on-light) .menu-btn { background-color: var(--space); border-color: var(--space); color: var(--text); --focus: var(--space); }
   }
+  /* En la portada, el sonido en negro */
+  :global(html.on-hero) .sound { background-color: var(--space); border-color: rgb(255 255 255 / 0.5); color: var(--text); --on: rgb(var(--glow)); --cut-bg: var(--white); --cut-fg: var(--space); --cut-line: var(--white); }
   /* Con la composición invertida la diagonal deja el menú sobre el blanco; desplegado en móvil va sobre negro */
   @media (min-width: 48rem) and (min-aspect-ratio: 5/4) {
     :global(html:is(.svc-flip, .in-room).nav-dark) :is(.nav__link, .sub-btn) { color: #6a6968; --focus: var(--space); }

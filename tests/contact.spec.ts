@@ -49,7 +49,7 @@ test.describe('contacto', () => {
       await route.fulfill({ status, json: status === 200 ? body : {}, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } });
     };
     await page.route('https://api.web3forms.com/**', reply('email', email, { success: true }));
-    await page.route('https://supabase.test/**', reply('app', app, { ok: true }));
+    await page.route('https://supabase.test/**/submit_lead', reply('app', app, { ok: true }));
     return sent;
   }
 
@@ -85,6 +85,50 @@ test.describe('contacto', () => {
     await expect(page.getByLabel('Nombre')).toHaveValue('');
   });
 
+  test('el código de descuento, opcional, va en el email y a la app', async ({ page }) => {
+    const sent = await mockSend(page, 200, 200);
+    await fillForm(page);
+    await page.getByLabel('Código de descuento').fill(' insta10 ');
+    await page.getByRole('button', { name: 'Enviar solicitud' }).click();
+    await expect(page.locator('[data-done]')).toBeVisible();
+    expect(sent.email['Código de descuento']).toBe('INSTA10');
+    expect(sent.app.p_discount_code).toBe('INSTA10');
+  });
+
+  test('comprueba el código al escribirlo: buscando, válido o no válido', async ({ page }) => {
+    const asked: string[] = [];
+    await page.route('https://supabase.test/**/check_discount_code', async (route) => {
+      const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+      if (route.request().method() !== 'POST') return route.fulfill({ headers });
+      const { p_code } = route.request().postDataJSON();
+      asked.push(p_code);
+      await new Promise((r) => setTimeout(r, 400));
+      if (p_code === 'ERROR') return route.fulfill({ status: 500, json: {}, headers });
+      await route.fulfill({ json: p_code === 'NAVIDAD10', headers }).catch(() => {}); // cancelada al seguir escribiendo
+    });
+    const input = page.getByLabel('Código de descuento');
+    const box = page.locator('[data-code]');
+    const error = page.locator('[data-error-for="codigo"]');
+    await input.pressSequentially('navidad10', { delay: 30 });
+    await expect(box.locator('.code__checking')).toBeVisible();
+    await expect(box.locator('.code__ok')).toBeVisible();
+    await expect(box.locator('.code__checking')).toBeHidden();
+    await expect(error).toBeEmpty();
+    expect(asked).toEqual(['NAVIDAD10']); // una sola consulta, al dejar de escribir
+
+    await input.fill('viejo');
+    await expect(box.locator('.code__ok')).toBeHidden();
+    await expect(box.locator('.code__bad')).toBeVisible();
+    await expect(error).toHaveText('Código no válido o caducado.');
+    // Si no se puede comprobar, o se borra, no dice nada.
+    await input.fill('error');
+    await expect(box).toHaveAttribute('data-state', '', { timeout: 5000 });
+    await expect(error).toBeEmpty();
+    await input.fill('viejo');
+    await input.fill('');
+    await expect(box).toHaveAttribute('data-state', '');
+  });
+
   test('basta con que funcione un canal; si fallan los dos, lo dice y conserva lo escrito', async ({ page }) => {
     await mockSend(page, 500, 500);
     await fillForm(page);
@@ -99,7 +143,7 @@ test.describe('contacto', () => {
 
   test('el muro no tapa ningún campo al ratón', async ({ page }) => {
     await expect(page.locator('[data-form]')).toHaveClass(/is-in/);
-    for (const id of ['nombre', 'email', 'servicio', 'mensaje', 'privacidad']) await page.locator(`#f-${id}`).click({ trial: true });
+    for (const id of ['nombre', 'email', 'servicio', 'mensaje', 'codigo', 'privacidad']) await page.locator(`#f-${id}`).click({ trial: true });
     await page.locator('label[for="f-privacidad"]').click({ position: { x: 5, y: 5 } });
     await expect(page.locator('#f-privacidad')).toBeChecked();
   });

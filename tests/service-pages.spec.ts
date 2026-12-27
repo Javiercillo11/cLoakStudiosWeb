@@ -113,6 +113,34 @@ test.describe('páginas de servicio', () => {
     expect(errors).toEqual([]);
   });
 
+  test('«Más detalles» sale por la derecha con la animación de entrada al revés', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`./${servicePages[1].slug}/`);
+    const dialog = page.locator('[data-details]');
+    const left = () => dialog.evaluate((el) => el.getBoundingClientRect().left);
+    for (const how of ['x', 'escape']) {
+      await page.locator('.slide.is-active .slide__details').click();
+      await expect(dialog).toBeVisible();
+      await expect.poll(() => dialog.evaluate((el) => el.getAnimations().length)).toBe(0); // ya ha entrado
+      const rest = await left();
+      // Posición en cada fotograma, desde que se pide cerrar hasta que se cierra.
+      const path = dialog.evaluate(
+        (el: HTMLDialogElement) =>
+          new Promise<number[]>((done) => {
+            const xs: number[] = [];
+            const frame = () => (el.open ? (xs.push(el.getBoundingClientRect().left), requestAnimationFrame(frame)) : done(xs));
+            frame();
+          }),
+      );
+      if (how === 'x') await dialog.getByRole('button', { name: 'Cerrar' }).click();
+      else await page.keyboard.press('Escape');
+      const xs = await path;
+      expect(xs.some((x) => x > rest + 20 && x < 1420)).toBe(true); // se ve salir
+      expect(xs.every((x, i) => !i || x >= xs[i - 1] - 0.5)).toBe(true); // sin volver atrás ni parpadear
+      await expect(dialog).toBeHidden();
+    }
+  });
+
   test('sin JavaScript los detalles se leen en la propia página', async ({ browser }) => {
     const ctx = await browser.newContext({ javaScriptEnabled: false });
     const page = await ctx.newPage();

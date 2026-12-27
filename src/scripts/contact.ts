@@ -1,6 +1,7 @@
 // Formulario de contacto: validación con mensajes de texto, protección contra
 // spam (campo trampa + tiempo mínimo) y confirmación de envío.
 import { submitContact, supabaseTarget } from '../lib/submit';
+import { watchDiscountCode } from './discount';
 import './wall';
 
 const accessKey = import.meta.env.PUBLIC_WEB3FORMS_ACCESS_KEY ?? '';
@@ -13,6 +14,7 @@ const LEAD_SERVICE: Record<string, string> = { web: 'web', gestion: 'app' };
 
 function send(data: Record<string, string>, service: string) {
   const [name, email, message] = [data.nombre.trim(), data.email.trim().toLowerCase(), data.mensaje.trim()];
+  const code = data.codigo.trim().toUpperCase();
   return submitContact(
     {
       web3forms: accessKey
@@ -24,6 +26,7 @@ function send(data: Record<string, string>, service: string) {
             name,
             email,
             'Descripción del proyecto': message,
+            ...(code && { 'Código de descuento': code }),
             'Privacidad aceptada': 'Sí',
           }
         : undefined,
@@ -36,6 +39,8 @@ function send(data: Record<string, string>, service: string) {
               p_email: email,
               p_message: message,
               p_details: [{ label: 'Servicio', value: service }],
+              // La app comprueba si es válido y guarda su descuento con la solicitud.
+              ...(code && { p_discount_code: code }),
             },
           }
         : undefined,
@@ -80,6 +85,8 @@ if (form && done) {
     // Mientras se corrige, el error desaparece en cuanto el valor es válido.
     el.addEventListener('input', () => el.hasAttribute('aria-invalid') && validate(n));
   });
+
+  if (supabase) watchDiscountCode(form.elements.namedItem('codigo') as HTMLInputElement, supabase);
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();

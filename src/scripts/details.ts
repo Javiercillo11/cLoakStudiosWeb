@@ -45,10 +45,42 @@ if (dialog) {
     box.scrollTop = 0;
   });
 
-  // Cierra la X, pulsar fuera y «Pedir presupuesto», que sigue hasta el formulario (scripts/snap.ts).
-  dialog.addEventListener('click', (e) => {
+  /** Sale por donde entró, con la misma animación al revés, y entonces se cierra. */
+  let closing: Promise<void> | undefined;
+  const animations = () => dialog.getAnimations({ subtree: true }).filter((a) => a instanceof CSSAnimation);
+  const close = () =>
+    (closing ??= (async () => {
+      const opening = animations();
+      // Si aún estaba entrando, se da la vuelta desde donde vaya.
+      if (opening.length) opening.forEach((a) => a.reverse());
+      else dialog.classList.add('is-closing');
+      // Sin movimiento permitido no hay ninguna. El tope es por si el equipo va tan cargado que apenas pinta: nunca se queda a medias.
+      await Promise.race([
+        Promise.allSettled(animations().map((a) => a.finished)),
+        new Promise((done) => setTimeout(done, 1000)),
+      ]);
+      dialog.close();
+      dialog.classList.remove('is-closing');
+      closing = undefined;
+    })());
+
+  // Cierra la X, pulsar fuera, Escape y «Pedir presupuesto», que sigue hasta el formulario (scripts/snap.ts) al terminar de salir.
+  dialog.addEventListener('click', async (e) => {
+    if (!dialog.open) return;
     const el = e.target as Element;
-    if (el === dialog || el.closest('[data-details-close], a[href^="#"]')) dialog.close();
+    const link = el.closest<HTMLAnchorElement>('a[href^="#"]');
+    if (link) {
+      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (closing) return;
+      await close();
+      link.click();
+    } else if (el === dialog || el.closest('[data-details-close]')) close();
+  });
+  dialog.addEventListener('cancel', (e) => {
+    e.preventDefault();
+    close();
   });
   // Lo de detrás no se mueve.
   dialog.addEventListener('wheel', (e) => box.contains(e.target as Node) || e.preventDefault(), { passive: false });

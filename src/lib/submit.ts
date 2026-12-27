@@ -103,14 +103,15 @@ export function sendWeb3Forms(payload: Record<string, unknown>, opts: Options = 
   );
 }
 
+/** Cabeceras de Supabase. Las claves anon antiguas son JWT y van también en Authorization; las nuevas (sb_publishable_…) solo en apikey. */
+export const supabaseHeaders = (key: string): Record<string, string> =>
+  key.startsWith('eyJ') ? { apikey: key, Authorization: `Bearer ${key}` } : { apikey: key };
+
 /** Guarda la solicitud en Supabase. Éxito solo si submit_lead devuelve {"ok": true}. */
 export function sendLead(target: SupabaseTarget, args: Record<string, unknown>, opts: Options = {}) {
-  // Las claves anon antiguas son JWT y van también en Authorization; las nuevas (sb_publishable_…) solo en apikey.
-  const headers: Record<string, string> = { apikey: target.key };
-  if (target.key.startsWith('eyJ')) headers.Authorization = `Bearer ${target.key}`;
   return postJson(
     `${target.url}/rest/v1/rpc/submit_lead`,
-    headers,
+    supabaseHeaders(target.key),
     args,
     (res, json) => (res.ok && json.ok === true) || String(json.reason ?? json.message ?? `HTTP ${res.status}`),
     opts,

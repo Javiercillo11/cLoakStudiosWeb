@@ -333,23 +333,27 @@ test.describe('servicios', () => {
 
   test('la cabecera se adapta a lo que tiene detrás en cada sección', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('./#servicios');
+    await page.goto('./');
     const btn = page.getByRole('button', { name: 'Sonido ambiente' });
-    await expect(btn).toHaveCSS('background-color', 'rgb(5, 5, 5)', { timeout: 15_000 });
+    // En la portada el sonido va en negro y en el resto, en blanco.
+    await expect(btn).toHaveCSS('background-color', 'rgb(5, 5, 5)');
+    await page.goto('./#servicios');
+    await page.reload();
+    await expect(btn).toHaveCSS('background-color', 'rgb(255, 255, 255)', { timeout: 15_000 });
     // Con 3D el lado blanco es la sala.
     await expect(page.locator('html')).toHaveClass(/has-room/, { timeout: 20_000 });
     // El menú queda entero sobre el lado negro: el corte cruza la cabecera por el 67 %.
     const nav = (await page.getByRole('navigation', { name: 'Secciones' }).boundingBox())!;
     expect(nav.x + nav.width).toBeLessThan(1440 * 0.65);
     const link = page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Inicio' });
-    // El proceso, partido al revés: el menú y el sonido, sobre la sala.
+    // El proceso, partido al revés: el menú, sobre la sala; el sonido sigue en blanco.
     await page.evaluate(() => document.getElementById('proceso')!.scrollIntoView());
     await expect(link).toHaveCSS('color', 'rgb(106, 105, 104)', { timeout: 15_000 });
-    await expect(btn).toHaveCSS('background-color', 'rgb(5, 5, 5)');
-    // Contacto, partido: el menú sobre el muro y el sonido sobre la sala.
+    await expect(btn).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    // Contacto, partido: el menú sobre el muro.
     await page.evaluate(() => document.getElementById('contacto')!.scrollIntoView());
     await expect(link).toHaveCSS('color', 'rgb(167, 166, 166)', { timeout: 15_000 });
-    await expect(btn).toHaveCSS('background-color', 'rgb(5, 5, 5)');
+    await expect(btn).toHaveCSS('background-color', 'rgb(255, 255, 255)');
     // Sin ningún gesto aún no suena. El primer clic lo enciende; el segundo lo apaga y se recuerda.
     await expect(btn).toHaveAttribute('aria-pressed', 'false');
     await btn.click();

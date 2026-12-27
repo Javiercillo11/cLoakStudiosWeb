@@ -69,6 +69,18 @@ const services = [
         <p class="field__error" id="e-mensaje" data-error-for="mensaje"></p>
       </div>
       <div class="field">
+        <label for="f-codigo">Código de descuento (opcional)</label>
+        <div class="code" data-code>
+          <input id="f-codigo" name="codigo" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" aria-describedby="e-codigo" />
+          <!-- Buscando, válido o no válido (scripts/discount.ts) -->
+          <svg class="code__checking" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" opacity="0.25" /><path d="M12 3a9 9 0 0 1 9 9" /></svg>
+          <svg class="code__ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+          <svg class="code__bad" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="m6.5 6.5 11 11M17.5 6.5l-11 11" /></svg>
+          <span class="sr-only" role="status" data-code-live></span>
+        </div>
+        <p class="field__error" id="e-codigo" data-error-for="codigo" role="status"></p>
+      </div>
+      <div class="field">
         <div class="consent">
           <input id="f-privacidad" name="privacidad" type="checkbox" required aria-describedby="e-privacidad" />
           <label for="f-privacidad">He leído y acepto la <a href={`${base}privacidad/`} target="_blank" rel="noopener">política de privacidad</a>.</label>
@@ -149,6 +161,15 @@ const services = [
     background: none; color: var(--space); font-size: 1.1875rem;
     transition: border-color var(--t-micro) var(--ease), box-shadow var(--t-content) var(--ease);
   }
+  .code { position: relative; }
+  .code input { padding-right: 2.25rem; text-transform: uppercase; }
+  .code svg { position: absolute; right: 0.25rem; top: 50%; width: 1.375rem; height: 1.375rem; margin-top: -0.6875rem; pointer-events: none; visibility: hidden; }
+  .code[data-state='checking'] .code__checking, .code[data-state='ok'] .code__ok, .code[data-state='bad'] .code__bad { visibility: visible; }
+  .code__checking { color: var(--quiet); }
+  .code[data-state='checking'] .code__checking { animation: code-spin 800ms linear infinite; }
+  .code__ok { color: #15803d; }
+  .code__bad { color: var(--danger); }
+  @keyframes code-spin { to { transform: rotate(1turn); } }
   .field textarea { display: block; resize: none; field-sizing: content; max-height: 9.5rem; line-height: 1.45; }
   .field :is(input, select, textarea):hover { border-color: var(--space); }
   .field :is(input, select, textarea):focus-visible { outline: none; border-color: var(--space); box-shadow: 0 1.5px 0 var(--space); }

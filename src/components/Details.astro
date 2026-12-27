@@ -96,6 +96,11 @@ const whatsapp = page && `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(`Â
     @keyframes details-dim { from { opacity: 0; } }
     .details[open] { animation: details-in 620ms var(--ease); }
     .details[open]::backdrop { animation: details-dim 300ms linear; }
+    /* Al cerrar, lo mismo al revÃ©s: la curva es la de --ease invertida (scripts/details.ts) */
+    @keyframes details-out { to { transform: translateX(100%); } }
+    @keyframes details-undim { to { opacity: 0; } }
+    .details[open].is-closing { animation: details-out 620ms cubic-bezier(0.64, 0, 0.78, 0) forwards; }
+    .details[open].is-closing::backdrop { animation: details-undim 300ms linear 320ms forwards; }
   }
 
   html:not(.js) .details:not(.details--empty) { display: block; position: static; width: 100%; height: auto; }

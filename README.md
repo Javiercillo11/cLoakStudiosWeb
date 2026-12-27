@@ -46,5 +46,6 @@ Los pasos anteriores son los del scroll (y las teclas). Los botones y enlaces qu
 
 - **WhatsApp**: número y mensaje en `src/site.ts`.
 - **Formulario**: envía por Web3Forms (email) y Supabase (`submit_lead`, app de gestión) con las variables del repositorio `PUBLIC_WEB3FORMS_ACCESS_KEY`, `PUBLIC_SUPABASE_URL` y `PUBLIC_SUPABASE_ANON_KEY`. Sin ellas valida y avisa de que el envío no está conectado.
+- **Anuncios**: se crean en la app de gestión (Panel de control → Anuncios). Al entrar, `scripts/announcement.ts` pide el activo (`active_announcement`) y `Announcement.astro` muestra el cartel con la cuenta atrás. Carteles de 3584 × 2336 px (PC) y 1664 × 2432 px (móvil), con las zonas del contador, el botón y la X vacías: las pone la web. El botón lleva al formulario con el código de descuento ya escrito; al escribirlo, `scripts/discount.ts` pregunta a la app si vale (`check_discount_code`), y el descuento lo decide la app al recibir la solicitud (`submit_lead`).
 - **Páginas legales**: `public/privacidad/` y `public/aviso-legal/`.
 - **Dominio**: publicado en `cloakstudios.app` (`site` y `base` en `astro.config.mjs`, y `public/CNAME`).

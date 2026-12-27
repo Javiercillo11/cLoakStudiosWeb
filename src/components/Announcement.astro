@@ -1,0 +1,91 @@
+---
+// Anuncio al entrar: solo el cartel, con la cuenta atrás en vivo y el botón sobre las zonas que deja libres, y una X para cerrarlo.
+// Los carteles se crean en la app de gestión (Panel de control → Anuncios) y scripts/announcement.ts muestra el que esté activo.
+// Todos miden lo mismo, así que las posiciones van en px del cartel: 3584 × 2336 en PC y 1664 × 2432 en móvil.
+// Si cambian aquí, hay que cambiarlas también en la app (src/lib/announcements.ts).
+const units = [['d', 'días'], ['h', 'horas'], ['m', 'min'], ['s', 'seg']];
+---
+<dialog class="ad" data-ad aria-label="Oferta" tabindex="-1">
+  <div class="ad__poster">
+    <picture>
+      <source media="(max-aspect-ratio: 1/1)" width="1664" height="2432" data-ad-mobile />
+      <img class="ad__img" alt="" width="3584" height="2336" data-ad-pc />
+    </picture>
+    <div class="ad__count" role="timer" aria-live="off">
+      <p class="ad__title">La oferta termina en</p>
+      {units.map(([key, label], i) => (
+        <p class="ad__unit" style={`--i: ${i}`}><span class="ad__num" data-ad-unit={key}>00</span> <span class="ad__label">{label}</span></p>
+      ))}
+    </div>
+    <a class="btn ad__cta" href="#contacto">Pide tu proyecto</a>
+    <button class="ad__close" type="button" data-ad-close aria-label="Cerrar anuncio">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+    </button>
+  </div>
+</dialog>
+
+<style>
+  .ad {
+    /* --px: un píxel del cartel de PC */
+    --ratio: 3584 / 2336; --px: calc(100cqw / 3584);
+    --left: 2226; --step: 316;
+    --title-y: 1763; --title-fs: 70; --num-y: 1872; --num-fs: 233; --label-y: 2110; --label-fs: 56;
+    --cta-x: 176; --cta-y: 1983; --cta-w: 690; --cta-h: 194;
+    margin: auto; padding: 0; border: 0; max-width: none; max-height: none; overflow: visible;
+    width: min(92vw, 68rem, (100svh - 3rem) * var(--ratio));
+    background: none; outline: none; touch-action: none;
+  }
+  .ad::backdrop { background: rgb(5 5 5 / 0.78); touch-action: none; }
+  .ad__poster { position: relative; container-type: inline-size; aspect-ratio: var(--ratio); }
+  .ad__img { width: 100%; height: 100%; border-radius: 1.5cqw; }
+
+  .ad__count { color: var(--space); font-family: var(--font-display); }
+  .ad__count p { margin: 0; }
+  .ad__title, .ad__num, .ad__label { position: absolute; left: calc(var(--left) * var(--px)); line-height: 1; white-space: nowrap; }
+  .ad__title { top: calc(var(--title-y) * var(--px)); font-size: calc(var(--title-fs) * var(--px)); font-weight: 500; }
+  .ad__num, .ad__label { left: calc((var(--left) + var(--i) * var(--step)) * var(--px)); }
+  .ad__num {
+    top: calc(var(--num-y) * var(--px)); font-size: calc(var(--num-fs) * var(--px));
+    font-weight: var(--title-weight); font-stretch: var(--title-stretch); font-variant-numeric: tabular-nums;
+  }
+  .ad__label { top: calc(var(--label-y) * var(--px)); font-size: calc(var(--label-fs) * var(--px)); opacity: 0.68; }
+
+  /* Siempre negro, con un filo blanco para que se vea también sobre negro; al pasar el ratón entra el lado blanco, como en los demás.
+     Tapa por completo su zona: da igual si el cartel trae uno dibujado */
+  .ad__cta {
+    position: absolute; left: calc(var(--cta-x) * var(--px)); top: calc(var(--cta-y) * var(--px));
+    width: calc(var(--cta-w) * var(--px)); height: calc(var(--cta-h) * var(--px)); min-height: 0; padding: 0; font-size: calc(68 * var(--px));
+    --btn-bg: var(--space); --btn-fg: var(--text); --btn-line: rgb(255 255 255 / 0.5); --cut-bg: var(--white); --cut-fg: var(--space); --cut-line: var(--space);
+  }
+  .ad__close {
+    position: absolute; top: clamp(0.5rem, 1.4cqw, 1rem); right: clamp(0.5rem, 1.4cqw, 1rem);
+    display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0;
+    border: 1px solid rgb(255 255 255 / 0.35); border-radius: var(--radius-pill); background: var(--space); color: var(--white); cursor: pointer;
+    transition: background-color var(--t-micro) var(--ease), color var(--t-micro) var(--ease);
+  }
+  @media (hover: hover) { .ad__close:hover { background: var(--white); color: var(--space); } }
+  /* Se ve sobre blanco y sobre negro */
+  .ad :is(.ad__cta, .ad__close):focus-visible { outline: 3px solid var(--white); outline-offset: 2px; box-shadow: 0 0 0 8px var(--space); border-radius: var(--radius-pill); }
+
+  .ad[data-ink-pc='light'] .ad__count { color: var(--white); }
+
+  /* Ventana vertical: cartel de móvil (misma condición que el <source>) */
+  @media (max-aspect-ratio: 1/1) {
+    .ad {
+      --ratio: 1664 / 2432; --px: calc(100cqw / 1664);
+      --left: 93; --step: 433;
+      --title-y: 1639; --title-fs: 70; --num-y: 1748; --num-fs: 201; --label-y: 1956; --label-fs: 56;
+      --cta-x: 96; --cta-y: 2144; --cta-w: 1472; --cta-h: 192;
+    }
+    .ad__img { border-radius: 3.3cqw; }
+    .ad[data-ink-pc] .ad__count { color: var(--space); }
+    .ad[data-ink-mobile='light'] .ad__count { color: var(--white); }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    @keyframes ad-in { from { opacity: 0; transform: translateY(1.5rem) scale(0.97); } }
+    @keyframes ad-dim { from { opacity: 0; } }
+    .ad[open] { animation: ad-in 480ms var(--ease); }
+    .ad[open]::backdrop { animation: ad-dim 300ms linear; }
+  }
+</style>

@@ -2,6 +2,7 @@
 import './address';
 import './reveal';
 import './snap';
+import './announcement';
 const root = document.documentElement;
 const canvas = document.querySelector<HTMLCanvasElement>('[data-stage]');
 

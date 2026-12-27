@@ -6,7 +6,8 @@ export const WIDTHS = [360, 390, 430, 768, 1024, 1280, 1440, 1920] as const;
 export function trackErrors(page: Page) {
   const errors: string[] = [];
   page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text());
+    // El Supabase de las pruebas no existe: que no responda es lo esperado (la web sigue sin anuncio).
+    if (m.type() === 'error' && !m.location().url.startsWith('https://supabase.test/')) errors.push(m.text());
   });
   page.on('pageerror', (e) => errors.push(String(e)));
   return errors;
