@@ -360,16 +360,19 @@ if (btn) {
     if (music.playing) music.disable();
     else music.enable();
     try {
-      localStorage.setItem('sound', music.on ? 'on' : 'off');
+      if (music.on) localStorage.removeItem('sound');
+      else localStorage.setItem('sound', `off:${Date.now()}`);
     } catch { /* sin almacenamiento */ }
     sync();
   });
-  // Encendida salvo que se haya apagado antes. El navegador no la deja sonar hasta el primer gesto.
-  let saved: string | null = null;
+  // Encendida salvo que se haya apagado en las últimas 24 h. El navegador no la deja sonar hasta el primer gesto.
+  let muted = false;
   try {
-    saved = localStorage.getItem('sound');
+    const at = Number(localStorage.getItem('sound')?.match(/^off:(\d+)$/)?.[1] ?? 0);
+    muted = Date.now() - at < 24 * 60 * 60 * 1000;
+    if (!muted) localStorage.removeItem('sound');
   } catch { /* sin almacenamiento */ }
-  if (saved !== 'off') music.enable();
+  if (!muted) music.enable();
   size();
   addEventListener('resize', size);
   sync();

@@ -36,6 +36,42 @@ test.describe('visitas', () => {
     ).toEqual([{ p_path: `/${slug}/`, p_referrer: 'google.com', p_device: 'movil', p_browser: 'safari', p_lang: 'es' }]);
   });
 
+  test('cuenta aparte cada servicio en el que alguien se detiene, una sola vez, y no los que pasa de largo', async ({ browser }) => {
+    const ctx = await browser.newContext({ locale: 'es-ES' });
+    const page = await ctx.newPage();
+    await page.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }));
+    const views: string[] = [];
+    const seen: Record<string, string>[] = [];
+    await page.route('https://supabase.test/**', (route) => {
+      const req = route.request();
+      if (req.method() === 'POST' && req.url().endsWith('/rpc/track_view')) views.push(req.postDataJSON().p_path);
+      if (req.method() === 'POST' && req.url().endsWith('/rpc/track_service')) seen.push(req.postDataJSON());
+      return route.fulfill({ json: null, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } });
+    });
+    const stop = (i: number) => page.evaluate((i) => document.querySelectorAll('.svc__stop')[i].scrollIntoView({ behavior: 'instant' }), i);
+    const active = (i: number) => expect(page.locator('.slide.is-active')).toHaveAttribute('data-id', servicePages[i].id);
+
+    await page.goto('./');
+    await page.waitForTimeout(3500);
+    expect(seen, 'en la portada no se ve ningún servicio').toEqual([]);
+
+    await stop(0);
+    await expect.poll(() => seen.length, { timeout: 15_000 }).toBe(1);
+    await stop(1);
+    await active(1);
+    await stop(2);
+    await active(2);
+    await expect.poll(() => seen.length, { timeout: 15_000 }).toBe(2);
+    await stop(0);
+    await active(0);
+    await page.waitForTimeout(3500);
+
+    expect(seen.map((s) => s.p_service)).toEqual([servicePages[0].id, servicePages[2].id]);
+    expect(seen[1]).toMatchObject({ p_path: '/', p_device: 'escritorio', p_lang: 'es' });
+    expect(views).toEqual(['/']);
+    await ctx.close();
+  });
+
   test('no cuenta navegadores automatizados ni a quien pide no ser rastreado', async ({ browser }) => {
     expect(await visit(browser, './', { automated: true })).toEqual([]);
     expect(await visit(browser, './', { dnt: true })).toEqual([]);

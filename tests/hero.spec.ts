@@ -86,6 +86,29 @@ test.describe('portada', () => {
     await browser.close();
   });
 
+  test('el sonido apagado se recuerda 24 horas', async ({ playwright, baseURL }) => {
+    const browser = await playwright.chromium.launch({ args: ['--autoplay-policy=document-user-activation-required'] });
+    const page = await (await browser.newContext({ baseURL })).newPage();
+    const btn = page.locator('[data-sound]');
+    await page.goto('./');
+    await btn.click();
+    await expect(btn).toHaveAttribute('aria-pressed', 'true');
+    await btn.click();
+    await expect(btn).toHaveAttribute('aria-pressed', 'false');
+    // Apagado hace poco: un clic en la página no lo enciende.
+    await page.reload();
+    await page.locator('h1').click();
+    await page.waitForTimeout(800);
+    await expect(btn).toHaveAttribute('aria-pressed', 'false');
+    // Pasadas 24 horas, vuelve a encenderse con el primer gesto.
+    await page.evaluate(() => localStorage.setItem('sound', `off:${Date.now() - 25 * 60 * 60 * 1000}`));
+    await page.reload();
+    await page.locator('h1').click();
+    await expect(btn).toHaveAttribute('aria-pressed', 'true');
+    expect(await page.evaluate(() => localStorage.getItem('sound'))).toBeNull();
+    await browser.close();
+  });
+
   test('el menú está en la portada y no hay lámpara en ninguna sección', async ({ page }) => {
     await page.goto('./');
     const nav = page.getByRole('navigation', { name: 'Secciones' });
