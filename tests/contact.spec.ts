@@ -153,6 +153,8 @@ test.describe('contacto', () => {
     const url = new URL(href!);
     expect(url.origin + url.pathname).toBe('https://wa.me/34678494955');
     expect(url.searchParams.get('text')).toBe('¡Hola! Quería pedir más información para mi proyecto.');
+    await expect(page.locator('.footer').getByRole('link', { name: 'LinkedIn' })).toHaveAttribute('href', 'https://www.linkedin.com/company/cloakstudios/');
+    await expect(page.locator('.footer').getByRole('link', { name: 'Instagram' })).toHaveAttribute('href', 'https://www.instagram.com/cloak_studios/');
     for (const name of ['Aviso legal', 'Privacidad']) {
       const link = await page.locator('.footer').getByRole('link', { name }).getAttribute('href');
       expect((await request.get(link!)).status()).toBe(200);
