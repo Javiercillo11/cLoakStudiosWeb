@@ -47,6 +47,30 @@ test.describe('portada', () => {
     });
   }
 
+  test('al girar la pantalla cambian la imagen y el vídeo, y el texto no queda sobre la puerta', async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.goto('./');
+    const video = page.locator('[data-hero-video]');
+    const src = () => video.evaluate((v: HTMLVideoElement) => v.currentSrc);
+    await expect(video).toHaveClass(/is-on/, SLOW);
+    await expect(page.locator('html')).toHaveClass(/has-bridge/, { timeout: 20_000 });
+    expect(await src()).toContain('/hero.mp4');
+    for (const [width, height, file] of [[390, 844, '/hero-vertical.mp4'], [844, 390, '/hero.mp4']] as const) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(src, SLOW).toContain(file);
+      await expect(video).toHaveClass(/is-on/, SLOW);
+    }
+    // El paso a Servicios sigue funcionando con las texturas cambiadas.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect.poll(src, SLOW).toContain('/hero-vertical.mp4');
+    await progress(page, 0.5);
+    await expect(page.locator('html')).toHaveClass(/(^|\s)bridge/, SLOW);
+    await progress(page, 0);
+    await expect(page.locator('[data-hero-media]')).toHaveCSS('opacity', '1', SLOW);
+    expect(errors).toEqual([]);
+  });
+
   test('cada frase del titular va en una línea, sin llegar a la puerta', async ({ page }) => {
     await page.goto('./');
     await page.evaluate(() => document.fonts.ready);

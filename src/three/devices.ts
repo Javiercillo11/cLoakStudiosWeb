@@ -224,7 +224,7 @@ export class DeviceActor {
   private readonly clipsAllowed =
     document.documentElement.classList.contains('motion') &&
     !(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
-  private readonly introKind: Kind = wantsPhone ? 'ph' : 'pc';
+  private introKind: Kind = wantsPhone ? 'ph' : 'pc';
   private heroVideo = document.querySelector<HTMLVideoElement>('[data-hero-video]');
   private heroPoster = document.querySelector<HTMLImageElement>('[data-hero-poster]');
   private heroCopy = document.querySelector<HTMLElement>('[data-hero-copy]');
@@ -522,7 +522,24 @@ export class DeviceActor {
       t.generateMipmaps = false;
       t.minFilter = LinearFilter;
     }
+    // Al pasar de vertical a horizontal cambian la imagen y el vídeo: sus texturas y el encuadre, también
+    img.addEventListener('load', () => void this.swapPoster(img));
+    this.heroVideo.addEventListener('loadedmetadata', () => this.videoTex?.dispose());
     document.documentElement.classList.add('has-bridge');
+  }
+
+  private async swapPoster(img: HTMLImageElement) {
+    this.introKind = img.naturalHeight > img.naturalWidth ? 'ph' : 'pc';
+    this.measure();
+    const src = img.currentSrc;
+    const next = await this.loader.loadAsync(src);
+    // Ha vuelto a cambiar mientras se descargaba
+    if (src !== img.currentSrc) return next.dispose();
+    next.flipY = false;
+    next.generateMipmaps = false;
+    next.minFilter = LinearFilter;
+    this.posterTex?.dispose();
+    this.posterTex = next;
   }
 
   /** Pone en la pantalla la foto de una sección en lugar de la portada, o la quita. */
